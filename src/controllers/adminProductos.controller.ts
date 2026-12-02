@@ -309,9 +309,10 @@ export async function cambiarEstadoProducto(req: Request, res: Response<Producto
 }
 
 // POST /api/admin/productos/imagen  (multipart/form-data, campo "imagen")
-// Guarda el archivo y devuelve la URL publica para usarla como imagenUrl del producto.
+// Guarda el archivo en uploads/imagenes (local, no depende de internet) y devuelve su ruta
+// publica relativa (/uploads/imagenes/xxx.webp) para usarla como imagenUrl del producto.
+// Es relativa para que funcione con cualquier host: el FE la pide al mismo origen y Vite la reenvia al BE.
 export async function subirImagenProducto(req: Request, res: Response<{ url: string }>) {
   if (!req.file) throw new AppError(400, "No se envió ninguna imagen");
-  const base = process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`;
-  res.status(201).json({ url: `${base}${RUTA_PUBLICA_IMAGENES}${req.file.filename}` });
+  res.status(201).json({ url: `${RUTA_PUBLICA_IMAGENES}${req.file.filename}` });
 }

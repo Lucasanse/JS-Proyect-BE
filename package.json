@@ -9,6 +9,9 @@
     "start": "node dist/src/server.js",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
+    "seed": "tsx prisma/seed.ts",
+    "demo:reset": "prisma migrate reset --force --skip-seed && tsx prisma/limpiarUploads.ts && tsx prisma/seed.ts",
+    "demo:setup": "prisma migrate deploy && tsx prisma/seed.ts",
     "prisma:studio": "prisma studio",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down"
@@ -44,5 +47,8 @@
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true,
     "prisma@6.19.3": true
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   }
 }

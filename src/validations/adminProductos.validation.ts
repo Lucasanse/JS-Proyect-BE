@@ -14,10 +14,15 @@ const traduccionSchema = z.object({
   descripcion: texto("la descripción en inglés", 5000),
 });
 
-// "" se toma como "sin imagen". Solo se aceptan URLs http/https.
+// "" se toma como "sin imagen". Se aceptan URLs http/https o la ruta de una imagen guardada
+// en este servidor (/uploads/imagenes/<archivo>, como las del seed y las que sube el admin).
+const imagenLocalSchema = z.string().regex(/^\/uploads\/imagenes\/[\w.-]+$/, "La URL de la imagen no es válida");
 const imagenUrlSchema = z.preprocess(
   (v) => (v === "" ? null : v),
-  z.url({ protocol: /^https?$/, error: "La URL de la imagen no es válida" }).max(1000).nullable(),
+  z
+    .union([imagenLocalSchema, z.url({ protocol: /^https?$/ })], { error: "La URL de la imagen no es válida" })
+    .pipe(z.string().max(1000))
+    .nullable(),
 );
 
 // Datos de componente de PC. null = el producto no es un componente (se borran si existian).
