@@ -45,70 +45,36 @@ const DESTACADOS = [
   "MacBook Air M2",
 ];
 
+// Banners del carrusel: disenos SVG guardados en el repo (prisma/demo/carrusel), con las fotos embebidas
+// ya comprimidas. El seed los copia a uploads/imagenes, asi la demo anda sin internet.
+const CARPETA_BANNERS = path.join(__dirname, "..", "demo", "carrusel");
+
 interface SlideSeed {
-  archivo: string;
-  titulo: string;
-  subtitulo: string;
-  enlace: string;
-  colores: [string, string, string]; // fondo, fondo 2, acento
-  dibujo: string; // SVG del lado derecho
+  archivo: string; // en prisma/demo/carrusel
+  titulo: string | null; // el texto que el FE muestra encima (null = el diseno ya trae el texto)
+  subtitulo: string | null;
+  enlace: string | ((categorias: Map<string, number>) => string);
 }
 
-// Dibujos simples (lado derecho del banner); el texto lo pone el FE encima de la imagen
-const CHIP = `<g transform="translate(1130 110)" fill="none" stroke="#fff" stroke-width="10" opacity=".9">
-  <rect x="0" y="0" width="280" height="280" rx="28"/><rect x="70" y="70" width="140" height="140" rx="14" fill="#ffffff22"/>
-  ${[40, 100, 160, 220].map((v) => `<path d="M${v} 0v-50M${v} 280v50M0 ${v}h-50M280 ${v}h50"/>`).join("")}
-</g>`;
-const ETIQUETA = `<g transform="translate(1120 90)" opacity=".95">
-  <path d="M0 40 40 0h200l60 60v200l-40 40H40L0 260z" fill="#ffffff22" stroke="#fff" stroke-width="10"/>
-  <circle cx="80" cy="80" r="22" fill="#fff"/>
-  <text x="150" y="230" font-family="Arial, sans-serif" font-size="120" font-weight="800" fill="#fff" text-anchor="middle">%</text>
-</g>`;
-const LLAVE = `<g transform="translate(1150 100) rotate(20 150 150)" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity=".9">
-  <path d="M60 300 190 170"/><circle cx="230" cy="110" r="70"/><path d="M230 40v70h70" stroke-width="12"/>
-</g>`;
-
 const SLIDES: SlideSeed[] = [
+  { archivo: "navidad-ofertas.svg", titulo: null, subtitulo: null, enlace: "/productos?oferta=true" },
   {
-    archivo: "seed-carrusel-ofertas.svg",
-    titulo: "Ofertas de la semana",
-    subtitulo: "Hasta 30% OFF en componentes, monitores y periféricos",
-    enlace: "/productos?oferta=true",
-    colores: ["#7f2830", "#a6363f", "#e3a33b"],
-    dibujo: ETIQUETA,
+    archivo: "auriculares-ofertas.svg",
+    titulo: null,
+    subtitulo: null,
+    // El id de la categoria se busca por nombre (puede cambiar entre bases)
+    enlace: (categorias) => `/productos?categoria=${categorias.get("Auriculares")}&oferta=true`,
   },
   {
-    archivo: "seed-carrusel-armador.svg",
-    titulo: "Armá tu PC a medida",
-    subtitulo: "Elegí cada componente y chequeamos la compatibilidad por vos",
-    enlace: "/armar-pc",
-    colores: ["#241b1e", "#4f7f94", "#dae8ee"],
-    dibujo: CHIP,
-  },
-  {
-    archivo: "seed-carrusel-servicio.svg",
+    archivo: "servicio-tecnico.svg",
     titulo: "Servicio técnico",
-    subtitulo: "Reparación, limpieza y formateo con seguimiento online",
+    subtitulo: "Tenés algun inconveniente? traelo al local",
     enlace: "/servicio-tecnico",
-    colores: ["#2d3a40", "#4f7f94", "#e3a33b"],
-    dibujo: LLAVE,
   },
 ];
 
-// Fondo del banner (1600x500): degrade, circulos y grilla. Lado izquierdo libre para el texto.
-function banner({ colores: [a, b, acento], dibujo }: SlideSeed): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
-    <pattern id="p" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0v40" fill="none" stroke="#ffffff" stroke-opacity=".06"/></pattern>
-  </defs>
-  <rect width="1600" height="500" fill="url(#g)"/>
-  <rect width="1600" height="500" fill="url(#p)"/>
-  <circle cx="1450" cy="-40" r="300" fill="${acento}" opacity=".25"/>
-  <circle cx="1000" cy="560" r="260" fill="#ffffff" opacity=".07"/>
-  ${dibujo}
-</svg>`;
-}
+// Banners que generaba una version anterior del seed: si el carrusel solo tiene esos, se reemplazan
+const BANNERS_VIEJOS = ["seed-carrusel-ofertas.svg", "seed-carrusel-armador.svg", "seed-carrusel-servicio.svg"];
 
 const CANTIDAD_NUEVOS = 12;
 
@@ -171,20 +137,29 @@ export async function cargarVidriera(prisma: PrismaClient) {
   // Ya no existe la pagina /ofertas (ahora es un filtro del catalogo): se corrigen los enlaces viejos
   await prisma.slideCarrusel.updateMany({ where: { enlace: "/ofertas" }, data: { enlace: "/productos?oferta=true" } });
 
-  // Carrusel: las imagenes se generan en uploads/imagenes (la demo anda sin internet)
-  if ((await prisma.slideCarrusel.count()) > 0) {
+  // Carrusel. Los archivos se copian siempre (por si se borro uploads/); las imagenes se cargan solo
+  // si el carrusel esta vacio o tiene solo los banners de una version anterior del seed.
+  fs.mkdirSync(CARPETA_IMAGENES, { recursive: true });
+  for (const s of SLIDES) fs.copyFileSync(path.join(CARPETA_BANNERS, s.archivo), path.join(CARPETA_IMAGENES, `seed-banner-${s.archivo}`));
+
+  const slides = await prisma.slideCarrusel.findMany({ select: { imagenUrl: true } });
+  const soloViejos = slides.length > 0 && slides.every((s) => BANNERS_VIEJOS.some((v) => s.imagenUrl.endsWith(v)));
+  if (slides.length > 0 && !soloViejos) {
     console.log("El carrusel ya estaba cargado.");
     return;
   }
-  fs.mkdirSync(CARPETA_IMAGENES, { recursive: true });
+  if (soloViejos) {
+    await prisma.slideCarrusel.deleteMany();
+    for (const v of BANNERS_VIEJOS) fs.rmSync(path.join(CARPETA_IMAGENES, v), { force: true });
+  }
+  const categorias = new Map((await prisma.categoria.findMany()).map((c) => [c.nombre, c.idCategoria]));
   for (const [orden, s] of SLIDES.entries()) {
-    fs.writeFileSync(path.join(CARPETA_IMAGENES, s.archivo), banner(s), "utf8");
     await prisma.slideCarrusel.create({
       data: {
-        imagenUrl: `${RUTA_PUBLICA_IMAGENES}${s.archivo}`,
+        imagenUrl: `${RUTA_PUBLICA_IMAGENES}seed-banner-${s.archivo}`,
         titulo: s.titulo,
         subtitulo: s.subtitulo,
-        enlace: s.enlace,
+        enlace: typeof s.enlace === "string" ? s.enlace : s.enlace(categorias),
         orden,
       },
     });

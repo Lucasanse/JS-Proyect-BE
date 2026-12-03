@@ -17,7 +17,7 @@ import * as adminServicios from "../controllers/adminServicios.controller";
 import * as documentos from "../controllers/documentos.controller";
 import * as carrusel from "../controllers/carrusel.controller";
 import { requireAdmin, requireAuth } from "../middlewares/auth";
-import { subirFotosIA, subirImagen } from "../middlewares/subirImagen";
+import { subirFotosIA, subirImagen, subirImagenBanner } from "../middlewares/subirImagen";
 import {
   crearOrdenCarrito,
   crearOrdenPorUnidad,
@@ -194,7 +194,7 @@ adminRouter.delete("/armados-recomendados/:id", armadosRecomendados.eliminarReco
 // Carrusel de imagenes del inicio
 adminRouter.get("/carrusel", carrusel.listarSlidesAdmin);
 adminRouter.post("/carrusel", carrusel.crearSlide);
-adminRouter.post("/carrusel/imagen", subirImagen, adminProductos.subirImagenProducto);
+adminRouter.post("/carrusel/imagen", subirImagenBanner, adminProductos.subirImagenProducto);
 adminRouter.put("/carrusel/orden", carrusel.ordenarSlides);
 adminRouter.patch("/carrusel/:id", carrusel.actualizarSlide);
 adminRouter.delete("/carrusel/:id", carrusel.eliminarSlide);
