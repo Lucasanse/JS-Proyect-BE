@@ -4,6 +4,7 @@ import * as productoDetalle from "../controllers/productoDetalle.controller";
 import * as categorias from "../controllers/categorias.controller";
 import * as carrito from "../controllers/carrito.controller";
 import * as armador from "../controllers/armador.controller";
+import * as armadosRecomendados from "../controllers/armadosRecomendados.controller";
 import * as cotizacion from "../controllers/cotizacion.controller";
 import * as idioma from "../controllers/idioma.controller";
 import * as adminProductos from "../controllers/adminProductos.controller";
@@ -74,6 +75,8 @@ apiRouter.post("/armador/compatibles", armador.listarCompatibles);
 apiRouter.post("/armador/validar", armador.validarArmado);
 apiRouter.post("/armador/fuente-sugerida", armador.sugerirFuente);
 apiRouter.get("/armador/servicios", armador.listarServicios);
+// Armados recomendados de la guia (publico: solo los visibles)
+apiRouter.get("/armador/recomendados", armadosRecomendados.listarRecomendados);
 apiRouter.post("/armador/carrito", requireAuth, armador.agregarArmadoAlCarrito);
 apiRouter.get("/armador/presets", requireAuth, armador.listarPresets);
 apiRouter.post("/armador/presets", requireAuth, armador.guardarPreset);
@@ -180,6 +183,13 @@ adminRouter.patch("/productos/:id/destacado", adminProductos.cambiarDestacado);
 adminRouter.patch("/productos/:id/nuevo-ingreso", adminProductos.cambiarNuevoIngreso);
 adminRouter.put("/productos/:id/oferta", adminProductos.guardarOferta);
 adminRouter.delete("/productos/:id/oferta", adminProductos.quitarOferta);
+
+// Armados recomendados de la guia del armador (/armar-pc/guia)
+adminRouter.get("/armados-recomendados", armadosRecomendados.listarRecomendadosAdmin);
+adminRouter.post("/armados-recomendados", armadosRecomendados.crearRecomendado);
+adminRouter.put("/armados-recomendados/orden", armadosRecomendados.ordenarRecomendados);
+adminRouter.patch("/armados-recomendados/:id", armadosRecomendados.actualizarRecomendado);
+adminRouter.delete("/armados-recomendados/:id", armadosRecomendados.eliminarRecomendado);
 
 // Carrusel de imagenes del inicio
 adminRouter.get("/carrusel", carrusel.listarSlidesAdmin);

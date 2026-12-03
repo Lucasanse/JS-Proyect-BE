@@ -171,6 +171,7 @@ model Producto {
 
   componentePC  ComponentePC?
   componentesPreset ComponentePreset[]
+  componentesRecomendados ComponenteArmadoRecomendado[]
   itemsCarrito  ItemCarrito[]
   detallesVenta DetalleVenta[]
   favoritos     Favorito[]
@@ -520,6 +521,42 @@ model ComponentePreset {
 
   @@id([idPreset, idProducto])
   @@map("componentes_preset")
+}
+
+// Armados recomendados de la guia "¿No sabes por donde empezar?" (/armar-pc/guia).
+// Los carga el admin (o el seed) con productos del catalogo; el publico ve solo los activos, por "orden".
+// Es un modelo propio y no un Preset con una marca: un Preset es de un usuario, avisa con notificaciones
+// y no tiene textos en dos idiomas, icono, orden ni visibilidad.
+// icono: codigo de un icono fijo del FE (ver ICONOS_ARMADO en armadosRecomendados.validation.ts).
+model ArmadoRecomendado {
+  idArmado      Int      @id @default(autoincrement()) @map("id_armado")
+  nombre        String   @map("nombre")
+  nombreEN      String?  @map("nombre_en")
+  descripcion   String   @map("descripcion")
+  descripcionEN String?  @map("descripcion_en")
+  icono         String   @map("icono")
+  orden         Int      @default(0) @map("orden")
+  activo        Boolean  @default(true) @map("activo") // false = oculto (no se borra)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en")
+
+  componentes ComponenteArmadoRecomendado[]
+
+  @@map("armados_recomendados")
+}
+
+// Productos de un armado recomendado (como ComponentePreset). Restrict: un producto que esta en un
+// armado recomendado no se borra, se desactiva (y el armado avisa que hay que reemplazarlo).
+model ComponenteArmadoRecomendado {
+  idArmado   Int @map("id_armado")
+  idProducto Int @map("id_producto")
+  cantidad   Int @default(1) @map("cantidad")
+
+  armado   ArmadoRecomendado @relation(fields: [idArmado], references: [idArmado], onDelete: Cascade)
+  producto Producto          @relation(fields: [idProducto], references: [idProducto], onDelete: Restrict)
+
+  @@id([idArmado, idProducto])
+  @@map("componentes_armado_recomendado")
 }
 
 // Servicios del local con su precio (en pesos), editables desde /admin/servicios.

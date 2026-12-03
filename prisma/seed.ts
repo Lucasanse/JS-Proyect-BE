@@ -24,6 +24,7 @@ import { componentesDemo, otrosProductosDemo } from "./seed/catalogoDemo";
 import { borrarImagenDelSeed, esImagenDelSeed, esImagenLocal, imagenDeProducto } from "./seed/imagenes";
 import { cargarActividadDemo, clientesDemo, type DatosUsuario } from "./seed/demo";
 import { cargarVidriera } from "./seed/vidriera";
+import { cargarArmadosRecomendados } from "./seed/armadosRecomendados";
 
 // Seed completo de la app (catalogo + datos de la demo). Se puede correr las veces que haga falta:
 //  - lo "de configuracion" (idiomas, usuarios, categorias, atributos, tipos de notificacion) se sincroniza siempre;
@@ -435,6 +436,9 @@ async function main() {
   // OFERTAS, DESTACADOS Y CARRUSEL DEL INICIO: una sola vez (despues de la demo, asi las ventas
   // viejas de la demo quedan con el precio normal)
   await cargarVidriera(prisma);
+
+  // ARMADOS RECOMENDADOS de la guia del armador: una sola vez (verifica que sean compatibles)
+  await cargarArmadosRecomendados(prisma);
 
   // Resumen: ninguna categoria puede quedar vacia
   const porCategoria = await prisma.categoria.findMany({

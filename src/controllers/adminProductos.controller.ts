@@ -307,6 +307,15 @@ export async function eliminarProducto(req: Request, res: Response) {
     );
   }
 
+  const recomendados = await prisma.componenteArmadoRecomendado.count({ where: { idProducto: id } });
+  if (recomendados > 0) {
+    throw new AppError(
+      409,
+      `No se puede eliminar "${producto.nombre}" porque forma parte de armados recomendados. ` +
+        "Desactivalo (el armado va a avisar que hay que reemplazarlo) o sacalo de esos armados.",
+    );
+  }
+
   try {
     // Los carritos no son historial: se quita el producto de los carritos y se borra.
     // Traducciones, favoritos y datos de componente se borran en cascada.

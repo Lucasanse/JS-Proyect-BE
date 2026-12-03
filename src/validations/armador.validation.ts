@@ -6,7 +6,7 @@ const MAXIMO_PRODUCTOS = TIPOS_ARMADOR.length + 20;
 
 // Lo que el usuario eligio hasta ahora: un producto por paso del armador (varios en almacenamiento), mas los perifericos.
 // cantidad sirve para la memoria (ej. 2 modulos), el almacenamiento y los perifericos (ej. 2 monitores).
-const seleccionSchema = z
+export const seleccionSchema = z
   .array(
     z.object({
       idProducto: z.coerce.number().int().min(1),
