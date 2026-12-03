@@ -75,6 +75,8 @@ export const productoSchema = z.object({
     .min(0, "El stock no puede ser negativo")
     .max(1_000_000, "El stock es demasiado alto"),
   imagenUrl: imagenUrlSchema.default(null),
+  // Logo de "nuevo ingreso". Si no viene: al crear queda en true, al editar no se toca
+  nuevoIngreso: z.boolean({ error: "nuevoIngreso debe ser true o false" }).optional(),
   traduccionEn: traduccionSchema.nullable().default(null),
   componente: componenteSchema.nullable().default(null),
 });
@@ -105,6 +107,47 @@ export const marcaSchema = z.object({
   nombre: texto("el nombre de la marca", 100),
 });
 
+// PATCH /api/admin/productos/:id/destacado
+export const destacadoSchema = z.object({
+  destacado: z.boolean({ error: "destacado debe ser true o false" }),
+});
+
+// PATCH /api/admin/productos/:id/nuevo-ingreso
+export const nuevoIngresoSchema = z.object({
+  nuevoIngreso: z.boolean({ error: "nuevoIngreso debe ser true o false" }),
+});
+
+// PUT /api/admin/productos/:id/oferta
+// PORCENTAJE: valor = % de descuento (1 a 99). PRECIO_FINAL: valor = precio final con IVA, en pesos.
+// inicio y fin son opcionales ("" o null = sin fecha).
+const fechaOpcional = z.preprocess(
+  (v) => (v === "" || v === undefined ? null : v),
+  z.coerce.date({ error: "La fecha no es válida" }).nullable(),
+);
+export const ofertaSchema = z
+  .object({
+    tipo: z.enum(["PORCENTAJE", "PRECIO_FINAL"], { error: "Elegí el tipo de oferta" }),
+    valor: z.coerce
+      .number({ error: "El valor de la oferta debe ser un número" })
+      .positive("El valor de la oferta debe ser mayor a 0")
+      .max(99_999_999.99, "El valor es demasiado alto")
+      .transform((n) => Math.round(n * 100) / 100),
+    inicio: fechaOpcional,
+    fin: fechaOpcional,
+  })
+  .refine((o) => o.tipo !== "PORCENTAJE" || (o.valor >= 1 && o.valor <= 99), {
+    message: "El porcentaje tiene que estar entre 1 y 99",
+    path: ["valor"],
+  })
+  .refine((o) => !o.inicio || !o.fin || o.inicio < o.fin, {
+    message: "La fecha de fin tiene que ser posterior a la de inicio",
+    path: ["fin"],
+  })
+  .refine((o) => !o.fin || o.fin > new Date(), {
+    message: "La fecha de fin ya pasó",
+    path: ["fin"],
+  });
+
 // PATCH /api/admin/productos/:id/estado
 export const estadoSchema = z.object({
   activo: z.boolean({ error: "activo debe ser true o false" }),
@@ -121,4 +164,6 @@ export const listarAdminQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
   categoria: z.coerce.number().int().min(1).optional(),
   estado: z.enum(["todos", "activos", "inactivos"]).default("todos"),
+  // destacados = solo los destacados; ofertas = solo los que tienen una oferta cargada (vigente o no)
+  filtro: z.enum(["destacados", "ofertas"]).optional(),
 });

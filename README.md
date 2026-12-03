@@ -37,6 +37,7 @@ Con la base levantada (`npm run docker:up`):
 - **~550 ventas** del último año, repartidas entre los clientes, con más movimiento en los últimos meses. Las viejas están retiradas o canceladas; las de los últimos días, pagadas, en preparación o listas para entregar. Algunas son armados de PC completos con el servicio de armado. La factura en PDF se genera la primera vez que se pide.
 - **~190 solicitudes de servicio técnico** en todos los estados (pendiente, esperando equipo, en revisión, en reparación, resuelta, rechazada, cerrada), con su historial de estados y las respuestas del técnico.
 - Favoritos y notificaciones de los últimos días (para el admin y para los clientes).
+- **Vidriera del inicio**: 16 ofertas (14 vigentes, una programada para dentro de 2 días y una vencida ayer, para mostrar que vuelve al precio normal), 10 productos destacados, 12 nuevos ingresos (los últimos productos cargados) y 3 imágenes en el carrusel (`prisma/seed/vidriera.ts`). Se cargan una sola vez: si el admin ya cargó ofertas, destacados, nuevos ingresos o imágenes, el seed no los toca.
 
 Los datos se generan con una semilla fija: después de `demo:reset` siempre quedan los mismos. Las fechas son relativas al día en que se corre, así siempre hay actividad reciente.
 
@@ -55,4 +56,5 @@ Los datos se generan con una semilla fija: después de `demo:reset` siempre qued
 - `prisma/seed/catalogoDemo.ts`: el catálogo extra de la demo.
 - `prisma/seed/imagenes.ts`: imágenes locales e ilustraciones.
 - `prisma/seed/demo.ts`: clientes, ventas, servicio técnico, favoritos y notificaciones.
+- `prisma/seed/vidriera.ts`: ofertas, destacados, nuevos ingresos e imágenes del carrusel del inicio.
 - `prisma/limpiarUploads.ts`: vacía `uploads/` en el reset.

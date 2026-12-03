@@ -14,6 +14,7 @@ import * as adminServicioTecnico from "../controllers/adminServicioTecnico.contr
 import * as adminUsuarios from "../controllers/adminUsuarios.controller";
 import * as adminServicios from "../controllers/adminServicios.controller";
 import * as documentos from "../controllers/documentos.controller";
+import * as carrusel from "../controllers/carrusel.controller";
 import { requireAdmin, requireAuth } from "../middlewares/auth";
 import { subirFotosIA, subirImagen } from "../middlewares/subirImagen";
 import {
@@ -38,6 +39,9 @@ export const apiRouter = Router();
 
 // Catalogo
 apiRouter.get("/productos", productos.listarProductos);
+apiRouter.get("/productos/destacados", productos.listarDestacados);
+// Carrusel de imagenes del inicio (solo las activas)
+apiRouter.get("/carrusel", carrusel.listarSlides);
 apiRouter.get("/productoDetalle/:id", productoDetalle.obtenerProductoPorId);
 apiRouter.get("/categorias", categorias.listarCategorias);
 apiRouter.get("/marcas", productos.listarMarcas);
@@ -171,6 +175,19 @@ adminRouter.patch(
   "/productos/:id/estado",
   adminProductos.cambiarEstadoProducto,
 );
+// Destacados del inicio y ofertas
+adminRouter.patch("/productos/:id/destacado", adminProductos.cambiarDestacado);
+adminRouter.patch("/productos/:id/nuevo-ingreso", adminProductos.cambiarNuevoIngreso);
+adminRouter.put("/productos/:id/oferta", adminProductos.guardarOferta);
+adminRouter.delete("/productos/:id/oferta", adminProductos.quitarOferta);
+
+// Carrusel de imagenes del inicio
+adminRouter.get("/carrusel", carrusel.listarSlidesAdmin);
+adminRouter.post("/carrusel", carrusel.crearSlide);
+adminRouter.post("/carrusel/imagen", subirImagen, adminProductos.subirImagenProducto);
+adminRouter.put("/carrusel/orden", carrusel.ordenarSlides);
+adminRouter.patch("/carrusel/:id", carrusel.actualizarSlide);
+adminRouter.delete("/carrusel/:id", carrusel.eliminarSlide);
 
 //Estado compras
 adminRouter.get("/ventas", listarVentasAdmin);

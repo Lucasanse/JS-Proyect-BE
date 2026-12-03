@@ -27,8 +27,71 @@ export function conIva(precio: Prisma.Decimal | number, ivaIncluido: boolean, al
     : { neto: base, final: redondear(base * factor), alicuotaIva: a };
 }
 
-export const preciosProducto = (p: { precio: Prisma.Decimal | number; ivaIncluido: boolean; alicuotaIva: Prisma.Decimal | number }) =>
-  conIva(p.precio, p.ivaIncluido, p.alicuotaIva);
+// ─── Ofertas ─────────────────────────────────────────────────────────
+// Un producto esta en oferta si tiene ofertaTipo y la fecha actual cae entre ofertaInicio y ofertaFin
+// (cualquiera de las dos puede faltar: sin inicio arranca ya, sin fin dura hasta que el admin la quite).
+//  - PORCENTAJE:   ofertaValor = % de descuento (1 a 99) sobre el precio final.
+//  - PRECIO_FINAL: ofertaValor = precio final con IVA que paga el cliente (menor al precio normal).
+// Al vencer, preciosProducto vuelve solo al precio normal: no hace falta ningun proceso que la quite.
+
+export const TIPOS_OFERTA = ["PORCENTAJE", "PRECIO_FINAL"] as const;
+export type TipoOferta = (typeof TIPOS_OFERTA)[number];
+
+export interface DatosOferta {
+  ofertaTipo: string | null;
+  ofertaValor: Prisma.Decimal | number | null;
+  ofertaInicio: Date | null;
+  ofertaFin: Date | null;
+}
+
+export const ofertaVigente = (p: DatosOferta, ahora = new Date()) =>
+  !!p.ofertaTipo &&
+  p.ofertaValor !== null &&
+  (!p.ofertaInicio || p.ofertaInicio <= ahora) &&
+  (!p.ofertaFin || p.ofertaFin > ahora);
+
+// Filtro de Prisma equivalente a ofertaVigente (para listar los productos en oferta)
+export const whereOfertaVigente = (ahora = new Date()): Prisma.ProductoWhereInput => ({
+  ofertaTipo: { not: null },
+  ofertaValor: { not: null },
+  AND: [
+    { OR: [{ ofertaInicio: null }, { ofertaInicio: { lte: ahora } }] },
+    { OR: [{ ofertaFin: null }, { ofertaFin: { gt: ahora } }] },
+  ],
+});
+
+export interface PreciosProducto extends PreciosIva {
+  // Precios sin la oferta (null si no hay una vigente). neto/final ya tienen el descuento aplicado.
+  sinOferta: { neto: number; final: number } | null;
+  porcentajeOff: number | null; // % de descuento redondeado, para el badge "% OFF"
+}
+
+type ProductoConPrecio = DatosOferta & {
+  precio: Prisma.Decimal | number;
+  ivaIncluido: boolean;
+  alicuotaIva: Prisma.Decimal | number;
+};
+
+// Lo que se cobra por un producto: con IVA y, si hay una oferta vigente, con el descuento.
+// Lo usan el catalogo, el carrito, el checkout, las ventas y los PDF, asi todos cobran lo mismo.
+export function preciosProducto(p: ProductoConPrecio, ahora = new Date()): PreciosProducto {
+  const normal = conIva(p.precio, p.ivaIncluido, p.alicuotaIva);
+  const sinOferta = { ...normal, sinOferta: null, porcentajeOff: null };
+  if (!ofertaVigente(p, ahora)) return sinOferta;
+
+  const valor = numero(p.ofertaValor!);
+  const final = redondear(p.ofertaTipo === "PORCENTAJE" ? normal.final * (1 - valor / 100) : valor);
+  // Una oferta que no baja el precio (ej. precio final mayor al normal porque cambio la cotizacion) no aplica
+  if (!(final > 0 && final < normal.final)) return sinOferta;
+
+  return {
+    neto: redondear(final / (1 + normal.alicuotaIva / 100)),
+    final,
+    alicuotaIva: normal.alicuotaIva,
+    sinOferta: { neto: normal.neto, final: normal.final },
+    porcentajeOff: Math.round((1 - final / normal.final) * 100),
+  };
+}
 
 export const preciosServicio = (s: {
   precio: Prisma.Decimal | number | null;

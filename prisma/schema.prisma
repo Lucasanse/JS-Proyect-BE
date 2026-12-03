@@ -154,6 +154,17 @@ model Producto {
   // Baja logica: un producto con ventas no se borra, se desactiva y deja de
   // aparecer en el catalogo publico, pero sigue en el historial de ventas.
   activo      Boolean @default(true) @map("activo")
+  // Destacado por el admin: se muestra en la seccion "Destacados" del inicio (hay un maximo, ver adminProductos)
+  destacado   Boolean @default(false) @map("destacado")
+  // Nuevo ingreso: lo marca el admin; la tienda le pone el logo y lo muestra en "Nuevos ingresos" del inicio
+  nuevoIngreso Boolean @default(false) @map("nuevo_ingreso")
+  // Oferta (opcional). Logica en src/utils/iva.ts (preciosProducto):
+  // PORCENTAJE -> ofertaValor es el % de descuento; PRECIO_FINAL -> ofertaValor es el precio final con IVA.
+  // Inicio y fin son opcionales; al vencer, el producto vuelve solo a su precio normal.
+  ofertaTipo   String?   @map("oferta_tipo")
+  ofertaValor  Decimal?  @map("oferta_valor") @db.Decimal(10, 2)
+  ofertaInicio DateTime? @map("oferta_inicio")
+  ofertaFin    DateTime? @map("oferta_fin")
 
   categoria Categoria @relation(fields: [idCategoria], references: [idCategoria])
   marca     Marca     @relation(fields: [idMarca], references: [idMarca])
@@ -165,7 +176,24 @@ model Producto {
   favoritos     Favorito[]
   traducciones  TraduccionProducto[]
 
+  @@index([destacado])
+  @@index([nuevoIngreso])
   @@map("productos")
+}
+
+// Imagenes del carrusel del inicio. Las carga el admin desde /admin/carrusel.
+// enlace: ruta del FE a la que lleva al hacer clic (ej. /productos?oferta=true). orden: menor primero.
+model SlideCarrusel {
+  idSlide   Int      @id @default(autoincrement()) @map("id_slide")
+  imagenUrl String   @map("imagen_url")
+  titulo    String?  @map("titulo")
+  subtitulo String?  @map("subtitulo")
+  enlace    String?  @map("enlace")
+  orden     Int      @default(0) @map("orden")
+  activo    Boolean  @default(true) @map("activo")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  @@map("slides_carrusel")
 }
 
 // Especializacion de Producto: idProducto es PK y FK a la vez, asi un

@@ -19,16 +19,30 @@ export interface CategoriaResumen {
   nombre: string;
 }
 
-interface ProductoComun {
+// Oferta vigente de un producto. precio/precioFinal del producto ya tienen el descuento;
+// aca van los precios normales (para mostrarlos tachados) y el % para el badge.
+export interface OfertaVigente {
+  precioOriginal: number; // sin IVA
+  precioFinalOriginal: number; // con IVA
+  porcentaje: number; // % OFF redondeado
+  fin: string | null; // ISO; null = sin fecha de fin
+}
+
+export interface PreciosCatalogo {
+  precio: number; // en pesos, sin IVA (con la oferta aplicada)
+  precioFinal: number; // en pesos, con IVA: lo que se cobra (con la oferta aplicada)
+  alicuotaIva: number; // 21 o 10.5
+  oferta: OfertaVigente | null;
+}
+
+interface ProductoComun extends PreciosCatalogo {
   id: number;
   nombre: string;
   descripcion: string;
   marca: string;
-  precio: number; // en pesos, sin IVA
-  precioFinal: number; // en pesos, con IVA (lo que se cobra)
-  alicuotaIva: number; // 21 o 10.5
   stock: number;
   imagenUrl: string | null;
+  nuevoIngreso: boolean; // lo marca el admin (logo de "nuevo ingreso")
   categoria: CategoriaResumen;
 }
 
@@ -74,6 +88,18 @@ export interface ProductoAdmin {
   stock: number;
   imagenUrl: string | null;
   activo: boolean;
+  destacado: boolean;
+  nuevoIngreso: boolean;
+  // Oferta cargada (vigente o no). precioFinalConOferta: lo que se cobraria con ella (null si no baja el precio)
+  oferta: {
+    tipo: "PORCENTAJE" | "PRECIO_FINAL";
+    valor: number;
+    inicio: string | null;
+    fin: string | null;
+    vigente: boolean;
+    precioFinalConOferta: number | null;
+    precioFinalNormal: number;
+  } | null;
   categoria: CategoriaResumen;
   traduccionEn: { nombre: string; descripcion: string } | null;
   // null = no es un componente de PC
