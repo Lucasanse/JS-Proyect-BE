@@ -36,7 +36,19 @@ if (process.env.FRONTEND_URL) {
 
 // Imagenes de productos subidas por el admin: http://localhost:3000/uploads/imagenes/xxx.webp
 // Solo se sirve la carpeta de imagenes: uploads/documentos (facturas y presupuestos) no es publica.
-app.use("/uploads/imagenes", express.static(CARPETA_IMAGENES, { maxAge: "7d" }));
+// Los SVG (banners del carrusel) se sirven sin permiso para ejecutar nada, aunque se abran directo en el navegador.
+app.use(
+  "/uploads/imagenes",
+  express.static(CARPETA_IMAGENES, {
+    maxAge: "7d",
+    setHeaders: (res, archivo) => {
+      if (archivo.endsWith(".svg")) {
+        res.setHeader("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+      }
+    },
+  }),
+);
 
 app.use("/api", apiRouter);
 

@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import type { ProductoResumen } from "./catalogo.types";
+import type { PreciosCatalogo, ProductoResumen } from "./catalogo.types";
 import { preciosProducto } from "./iva";
 
 // ─── Include de Prisma ────────────────────────────────────────────────
@@ -35,10 +35,18 @@ type ProductoConResumen = Prisma.ProductoGetPayload<{
 
 // ─── Mapper: modelo de Prisma -> DTO de respuesta ────────────────────
 
-// precio (sin IVA), precioFinal (con IVA) y alicuotaIva, para cualquier producto de la base
-export function preciosIva(p: Parameters<typeof preciosProducto>[0]) {
-  const { neto, final, alicuotaIva } = preciosProducto(p);
-  return { precio: neto, precioFinal: final, alicuotaIva };
+// precio (sin IVA), precioFinal (con IVA) y alicuotaIva, para cualquier producto de la base.
+// Con una oferta vigente, precio y precioFinal ya tienen el descuento y "oferta" trae los precios normales.
+export function preciosIva(p: Parameters<typeof preciosProducto>[0]): PreciosCatalogo {
+  const { neto, final, alicuotaIva, sinOferta, porcentajeOff } = preciosProducto(p);
+  return {
+    precio: neto,
+    precioFinal: final,
+    alicuotaIva,
+    oferta: sinOferta
+      ? { precioOriginal: sinOferta.neto, precioFinalOriginal: sinOferta.final, porcentaje: porcentajeOff!, fin: p.ofertaFin?.toISOString() ?? null }
+      : null,
+  };
 }
 
 export function mapearResumen(p: ProductoConResumen): ProductoResumen {
@@ -52,6 +60,7 @@ export function mapearResumen(p: ProductoConResumen): ProductoResumen {
     ...preciosIva(p),
     stock: p.stock,
     imagenUrl: p.imagenUrl,
+    nuevoIngreso: p.nuevoIngreso,
     disponible: p.stock > 0,
     categoria: { id: p.categoria.idCategoria, nombre: p.categoria.nombre },
   };

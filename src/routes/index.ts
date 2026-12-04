@@ -4,6 +4,7 @@ import * as productoDetalle from "../controllers/productoDetalle.controller";
 import * as categorias from "../controllers/categorias.controller";
 import * as carrito from "../controllers/carrito.controller";
 import * as armador from "../controllers/armador.controller";
+import * as armadosRecomendados from "../controllers/armadosRecomendados.controller";
 import * as cotizacion from "../controllers/cotizacion.controller";
 import * as idioma from "../controllers/idioma.controller";
 import * as adminProductos from "../controllers/adminProductos.controller";
@@ -14,8 +15,9 @@ import * as adminServicioTecnico from "../controllers/adminServicioTecnico.contr
 import * as adminUsuarios from "../controllers/adminUsuarios.controller";
 import * as adminServicios from "../controllers/adminServicios.controller";
 import * as documentos from "../controllers/documentos.controller";
+import * as carrusel from "../controllers/carrusel.controller";
 import { requireAdmin, requireAuth } from "../middlewares/auth";
-import { subirFotosIA, subirImagen } from "../middlewares/subirImagen";
+import { subirFotosIA, subirImagen, subirImagenBanner } from "../middlewares/subirImagen";
 import {
   crearOrdenCarrito,
   crearOrdenPorUnidad,
@@ -38,6 +40,9 @@ export const apiRouter = Router();
 
 // Catalogo
 apiRouter.get("/productos", productos.listarProductos);
+apiRouter.get("/productos/destacados", productos.listarDestacados);
+// Carrusel de imagenes del inicio (solo las activas)
+apiRouter.get("/carrusel", carrusel.listarSlides);
 apiRouter.get("/productoDetalle/:id", productoDetalle.obtenerProductoPorId);
 apiRouter.get("/categorias", categorias.listarCategorias);
 apiRouter.get("/marcas", productos.listarMarcas);
@@ -70,6 +75,8 @@ apiRouter.post("/armador/compatibles", armador.listarCompatibles);
 apiRouter.post("/armador/validar", armador.validarArmado);
 apiRouter.post("/armador/fuente-sugerida", armador.sugerirFuente);
 apiRouter.get("/armador/servicios", armador.listarServicios);
+// Armados recomendados de la guia (publico: solo los visibles)
+apiRouter.get("/armador/recomendados", armadosRecomendados.listarRecomendados);
 apiRouter.post("/armador/carrito", requireAuth, armador.agregarArmadoAlCarrito);
 apiRouter.get("/armador/presets", requireAuth, armador.listarPresets);
 apiRouter.post("/armador/presets", requireAuth, armador.guardarPreset);
@@ -171,6 +178,26 @@ adminRouter.patch(
   "/productos/:id/estado",
   adminProductos.cambiarEstadoProducto,
 );
+// Destacados del inicio y ofertas
+adminRouter.patch("/productos/:id/destacado", adminProductos.cambiarDestacado);
+adminRouter.patch("/productos/:id/nuevo-ingreso", adminProductos.cambiarNuevoIngreso);
+adminRouter.put("/productos/:id/oferta", adminProductos.guardarOferta);
+adminRouter.delete("/productos/:id/oferta", adminProductos.quitarOferta);
+
+// Armados recomendados de la guia del armador (/armar-pc/guia)
+adminRouter.get("/armados-recomendados", armadosRecomendados.listarRecomendadosAdmin);
+adminRouter.post("/armados-recomendados", armadosRecomendados.crearRecomendado);
+adminRouter.put("/armados-recomendados/orden", armadosRecomendados.ordenarRecomendados);
+adminRouter.patch("/armados-recomendados/:id", armadosRecomendados.actualizarRecomendado);
+adminRouter.delete("/armados-recomendados/:id", armadosRecomendados.eliminarRecomendado);
+
+// Carrusel de imagenes del inicio
+adminRouter.get("/carrusel", carrusel.listarSlidesAdmin);
+adminRouter.post("/carrusel", carrusel.crearSlide);
+adminRouter.post("/carrusel/imagen", subirImagenBanner, adminProductos.subirImagenProducto);
+adminRouter.put("/carrusel/orden", carrusel.ordenarSlides);
+adminRouter.patch("/carrusel/:id", carrusel.actualizarSlide);
+adminRouter.delete("/carrusel/:id", carrusel.eliminarSlide);
 
 //Estado compras
 adminRouter.get("/ventas", listarVentasAdmin);

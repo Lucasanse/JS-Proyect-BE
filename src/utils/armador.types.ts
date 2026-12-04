@@ -46,3 +46,42 @@ export interface PresetArmado {
   potenciaWatts: number; // consumo estimado al guardarlo
   componentes: { producto: ProductoArmador; cantidad: number }[];
 }
+
+// ─── Armados recomendados (/api/armador/recomendados y /api/admin/armados-recomendados) ───
+
+// OK: se puede comprar. Si no, hay que reemplazarlo (o quitarlo) antes de comprar el armado.
+export type EstadoComponenteRecomendado = "OK" | "SIN_STOCK" | "STOCK_INSUFICIENTE" | "INACTIVO";
+
+export interface ComponenteRecomendado {
+  producto: ProductoArmador;
+  cantidad: number;
+  estado: EstadoComponenteRecomendado;
+  // Solo si estado no es OK: el producto del mismo tipo, con stock y compatible con el resto,
+  // de precio mas parecido. null si no hay ninguno (o es un periferico).
+  reemplazo: ProductoArmador | null;
+}
+
+export interface ArmadoRecomendadoDto {
+  id: number;
+  nombre: string; // en el idioma pedido (si no tiene traduccion, en espanol)
+  descripcion: string;
+  icono: string;
+  orden: number;
+  activo: boolean;
+  componentes: ComponenteRecomendado[]; // en el orden de los pasos del armador
+  // Con los precios de hoy y las ofertas vigentes: total sin IVA, totalFinal con IVA (lo que se cobra)
+  total: number;
+  totalFinal: number;
+  // Sin las ofertas (para mostrar el ahorro): iguales a total/totalFinal si ningun componente esta en oferta
+  totalSinOferta: number;
+  totalFinalSinOferta: number;
+  potencia: PotenciaCalculada;
+  valida: boolean; // sin incompatibilidades
+  completa: boolean; // con todos los componentes obligatorios
+  disponible: boolean; // valida, completa y todos los componentes en estado OK: se puede comprar tal cual
+}
+
+// Para el admin: los textos tal como estan cargados, en los dos idiomas
+export interface ArmadoRecomendadoAdmin extends ArmadoRecomendadoDto {
+  textos: { nombre: string; nombreEN: string | null; descripcion: string; descripcionEN: string | null };
+}

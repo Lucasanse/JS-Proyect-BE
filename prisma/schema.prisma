@@ -154,18 +154,47 @@ model Producto {
   // Baja logica: un producto con ventas no se borra, se desactiva y deja de
   // aparecer en el catalogo publico, pero sigue en el historial de ventas.
   activo      Boolean @default(true) @map("activo")
+  // Destacado por el admin: se muestra en la seccion "Destacados" del inicio (hay un maximo, ver adminProductos)
+  destacado   Boolean @default(false) @map("destacado")
+  // Nuevo ingreso: lo marca el admin; la tienda le pone el logo y lo muestra en "Nuevos ingresos" del inicio
+  nuevoIngreso Boolean @default(false) @map("nuevo_ingreso")
+  // Oferta (opcional). Logica en src/utils/iva.ts (preciosProducto):
+  // PORCENTAJE -> ofertaValor es el % de descuento; PRECIO_FINAL -> ofertaValor es el precio final con IVA.
+  // Inicio y fin son opcionales; al vencer, el producto vuelve solo a su precio normal.
+  ofertaTipo   String?   @map("oferta_tipo")
+  ofertaValor  Decimal?  @map("oferta_valor") @db.Decimal(10, 2)
+  ofertaInicio DateTime? @map("oferta_inicio")
+  ofertaFin    DateTime? @map("oferta_fin")
 
   categoria Categoria @relation(fields: [idCategoria], references: [idCategoria])
   marca     Marca     @relation(fields: [idMarca], references: [idMarca])
 
   componentePC  ComponentePC?
   componentesPreset ComponentePreset[]
+  componentesRecomendados ComponenteArmadoRecomendado[]
   itemsCarrito  ItemCarrito[]
   detallesVenta DetalleVenta[]
   favoritos     Favorito[]
   traducciones  TraduccionProducto[]
 
+  @@index([destacado])
+  @@index([nuevoIngreso])
   @@map("productos")
+}
+
+// Imagenes del carrusel del inicio. Las carga el admin desde /admin/carrusel.
+// enlace: ruta del FE a la que lleva al hacer clic (ej. /productos?oferta=true). orden: menor primero.
+model SlideCarrusel {
+  idSlide   Int      @id @default(autoincrement()) @map("id_slide")
+  imagenUrl String   @map("imagen_url")
+  titulo    String?  @map("titulo")
+  subtitulo String?  @map("subtitulo")
+  enlace    String?  @map("enlace")
+  orden     Int      @default(0) @map("orden")
+  activo    Boolean  @default(true) @map("activo")
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  @@map("slides_carrusel")
 }
 
 // Especializacion de Producto: idProducto es PK y FK a la vez, asi un
@@ -492,6 +521,42 @@ model ComponentePreset {
 
   @@id([idPreset, idProducto])
   @@map("componentes_preset")
+}
+
+// Armados recomendados de la guia "¿No sabes por donde empezar?" (/armar-pc/guia).
+// Los carga el admin (o el seed) con productos del catalogo; el publico ve solo los activos, por "orden".
+// Es un modelo propio y no un Preset con una marca: un Preset es de un usuario, avisa con notificaciones
+// y no tiene textos en dos idiomas, icono, orden ni visibilidad.
+// icono: codigo de un icono fijo del FE (ver ICONOS_ARMADO en armadosRecomendados.validation.ts).
+model ArmadoRecomendado {
+  idArmado      Int      @id @default(autoincrement()) @map("id_armado")
+  nombre        String   @map("nombre")
+  nombreEN      String?  @map("nombre_en")
+  descripcion   String   @map("descripcion")
+  descripcionEN String?  @map("descripcion_en")
+  icono         String   @map("icono")
+  orden         Int      @default(0) @map("orden")
+  activo        Boolean  @default(true) @map("activo") // false = oculto (no se borra)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en")
+
+  componentes ComponenteArmadoRecomendado[]
+
+  @@map("armados_recomendados")
+}
+
+// Productos de un armado recomendado (como ComponentePreset). Restrict: un producto que esta en un
+// armado recomendado no se borra, se desactiva (y el armado avisa que hay que reemplazarlo).
+model ComponenteArmadoRecomendado {
+  idArmado   Int @map("id_armado")
+  idProducto Int @map("id_producto")
+  cantidad   Int @default(1) @map("cantidad")
+
+  armado   ArmadoRecomendado @relation(fields: [idArmado], references: [idArmado], onDelete: Cascade)
+  producto Producto          @relation(fields: [idProducto], references: [idProducto], onDelete: Restrict)
+
+  @@id([idArmado, idProducto])
+  @@map("componentes_armado_recomendado")
 }
 
 // Servicios del local con su precio (en pesos), editables desde /admin/servicios.
