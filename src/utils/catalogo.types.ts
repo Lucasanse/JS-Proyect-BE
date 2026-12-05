@@ -50,6 +50,8 @@ export interface AtributoComponente {
   nombre: string;
   valor: string;
   unidad: string | null;
+  numerico: boolean;
+  mejorValor: "MAYOR" | "MENOR" | null; // en el comparador: que valor conviene (null: no se destaca)
 }
 
 export type ProductoDetalle = ProductoComun &

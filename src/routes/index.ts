@@ -16,6 +16,7 @@ import * as adminUsuarios from "../controllers/adminUsuarios.controller";
 import * as adminServicios from "../controllers/adminServicios.controller";
 import * as documentos from "../controllers/documentos.controller";
 import * as carrusel from "../controllers/carrusel.controller";
+import * as comparadorIA from "../controllers/comparadorIA.controller";
 import { requireAdmin, requireAuth } from "../middlewares/auth";
 import { subirFotosIA, subirImagen, subirImagenBanner } from "../middlewares/subirImagen";
 import {
@@ -46,6 +47,9 @@ apiRouter.get("/carrusel", carrusel.listarSlides);
 apiRouter.get("/productoDetalle/:id", productoDetalle.obtenerProductoPorId);
 apiRouter.get("/categorias", categorias.listarCategorias);
 apiRouter.get("/marcas", productos.listarMarcas);
+
+// Comparador: comparacion de dos productos escrita por la IA (publico, se guarda por par de productos)
+apiRouter.post("/comparador/ia", comparadorIA.compararConIA);
 
 // Cotizacion del dolar (informativa, publica)
 apiRouter.get("/cotizacion", cotizacion.obtenerCotizacionActual);

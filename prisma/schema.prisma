@@ -176,6 +176,8 @@ model Producto {
   detallesVenta DetalleVenta[]
   favoritos     Favorito[]
   traducciones  TraduccionProducto[]
+  comparacionesA ComparacionIA[] @relation("ComparacionProductoA")
+  comparacionesB ComparacionIA[] @relation("ComparacionProductoB")
 
   @@index([destacado])
   @@index([nuevoIngreso])
@@ -235,6 +237,9 @@ model AtributoTecnico {
   unidad           String?  @map("unidad") // null si no tiene unidad (ej. socket)
   // numerico: el admin carga un numero (nucleos, GB...). Si no, texto con sugerencias.
   numerico         Boolean  @default(false) @map("numerico")
+  // Comparador: que valor conviene en un atributo numerico. "MAYOR" (nucleos, capacidad...),
+  // "MENOR" (latencia, ruido...) o null si ninguno es mejor (largo, voltaje...): no se destaca.
+  mejorValor       String?  @map("mejor_valor")
   // Valores tipicos que se sugieren al cargar el atributo (ej. AM4, AM5, LGA1700)
   opciones         String[] @default([]) @map("opciones")
 
@@ -611,6 +616,29 @@ model Favorito {
 
   @@unique([idUsuario, idProducto])
   @@map("favoritos")
+}
+
+// Comparacion de dos productos escrita por la IA (comparador). Se guarda para no volver a
+// llamar a la API cada vez que alguien compara el mismo par. idProductoA es siempre el id menor.
+// "firma" resume los datos que se le mandaron a la IA: si un producto cambia (atributos,
+// descripcion, diferencia de precio), la firma no coincide y la comparacion se vuelve a generar.
+model ComparacionIA {
+  idComparacion Int      @id @default(autoincrement()) @map("id_comparacion")
+  idProductoA   Int      @map("id_producto_a")
+  idProductoB   Int      @map("id_producto_b")
+  idioma        String   @map("idioma") // "es" o "en"
+  firma         String   @map("firma")
+  resumen       String   @map("resumen")
+  eligeA        String   @map("elige_a") // para quien conviene el producto A
+  eligeB        String   @map("elige_b") // para quien conviene el producto B
+  actualizadaEn DateTime @default(now()) @updatedAt @map("actualizada_en")
+
+  productoA Producto @relation("ComparacionProductoA", fields: [idProductoA], references: [idProducto], onDelete: Cascade)
+  productoB Producto @relation("ComparacionProductoB", fields: [idProductoB], references: [idProducto], onDelete: Cascade)
+
+  @@unique([idProductoA, idProductoB, idioma])
+  @@index([idProductoB])
+  @@map("comparaciones_ia")
 }
 
 // No pedido explicitamente en el modelo original, pero necesario para "recuperacion de
