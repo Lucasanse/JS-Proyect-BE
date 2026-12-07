@@ -21,6 +21,12 @@ export const listarProductosQuerySchema = z
     precioMax: z.coerce.number().min(0).optional(),
     // ?conStock=true -> solo productos con stock disponible
     conStock: z.literal("true").optional(),
+    // ?oferta=true -> solo productos con una oferta vigente
+    oferta: z.literal("true").optional(),
+    // ?nuevo=true -> solo los que el admin marco como nuevo ingreso
+    nuevo: z.literal("true").optional(),
+    // ?orden=nuevos -> los ultimos que se cargaron primero (nuevos ingresos)
+    orden: z.enum(["nuevos"]).optional(),
     lang: z.string().trim().toLowerCase().default("es"),
   })
   .refine(
@@ -38,6 +44,11 @@ export type ListarProductosQuery = z.infer<typeof listarProductosQuerySchema>;
 
 // GET /api/marcas
 // Si viene la categoria, solo se devuelven las marcas que tienen productos en ella.
+// GET /api/productos/destacados
+export const destacadosQuerySchema = z.object({
+  lang: z.string().trim().toLowerCase().default("es"),
+});
+
 export const listarMarcasQuerySchema = z.object({
   categoria: z.coerce.number().int().min(1).optional(),
 });

@@ -6,8 +6,12 @@ import { AppError } from "../utils/AppError";
 import type { Paginado, ProductoAdmin } from "../utils/catalogo.types";
 import { RUTA_PUBLICA_IMAGENES, borrarImagenLocal } from "../middlewares/subirImagen";
 import { notificarPresetsAfectados } from "../utils/notificaciones";
+import { ofertaVigente, preciosProducto } from "../utils/iva";
 import {
+  destacadoSchema,
+  nuevoIngresoSchema,
   estadoSchema,
+  ofertaSchema,
   idParamSchema,
   listarAdminQuerySchema,
   productoParcialSchema,
@@ -37,6 +41,24 @@ const includeAdmin = {
 
 type ProductoConAdmin = Prisma.ProductoGetPayload<{ include: typeof includeAdmin }>;
 
+// Cuantos productos se pueden destacar a la vez (es lo que entra prolijo en el inicio)
+export const MAX_DESTACADOS = 10;
+
+function mapearOferta(p: ProductoConAdmin): ProductoAdmin["oferta"] {
+  if (!p.ofertaTipo || p.ofertaValor === null) return null;
+  // Sin las fechas, para mostrar cuanto quedaria aunque todavia no empiece o ya haya vencido
+  const conOferta = preciosProducto({ ...p, ofertaInicio: null, ofertaFin: null });
+  return {
+    tipo: p.ofertaTipo === "PRECIO_FINAL" ? "PRECIO_FINAL" : "PORCENTAJE",
+    valor: p.ofertaValor.toNumber(),
+    inicio: p.ofertaInicio?.toISOString() ?? null,
+    fin: p.ofertaFin?.toISOString() ?? null,
+    vigente: ofertaVigente(p) && conOferta.sinOferta !== null,
+    precioFinalConOferta: conOferta.sinOferta ? conOferta.final : null,
+    precioFinalNormal: conOferta.sinOferta?.final ?? conOferta.final,
+  };
+}
+
 function mapearAdmin(p: ProductoConAdmin): ProductoAdmin {
   const traduccion = p.traducciones[0];
   return {
@@ -52,6 +74,9 @@ function mapearAdmin(p: ProductoConAdmin): ProductoAdmin {
     stock: p.stock,
     imagenUrl: p.imagenUrl,
     activo: p.activo,
+    destacado: p.destacado,
+    nuevoIngreso: p.nuevoIngreso,
+    oferta: mapearOferta(p),
     categoria: { id: p.categoria.idCategoria, nombre: p.categoria.nombre },
     traduccionEn: traduccion
       ? { nombre: traduccion.nombreTraducido, descripcion: traduccion.descripcionTraducida }
@@ -158,7 +183,9 @@ async function guardarComponente(
 // Borra la imagen del disco solo si ningun otro producto la sigue usando.
 async function liberarImagen(url: string | null) {
   if (!url) return;
-  const enUso = await prisma.producto.count({ where: { imagenUrl: url } });
+  const enUso =
+    (await prisma.producto.count({ where: { imagenUrl: url } })) +
+    (await prisma.slideCarrusel.count({ where: { imagenUrl: url } }));
   if (enUso === 0) await borrarImagenLocal(url);
 }
 
@@ -173,7 +200,7 @@ async function resolverPrecio(precio: number, moneda: "ARS" | "USD") {
 // GET /api/admin/productos?q=&estado=todos|activos|inactivos&categoria=&page=&limit=
 // A diferencia del catalogo publico, incluye los productos inactivos.
 export async function listarProductosAdmin(req: Request, res: Response<Paginado<ProductoAdmin>>) {
-  const { page, limit, q, categoria, estado } = listarAdminQuerySchema.parse(req.query);
+  const { page, limit, q, categoria, estado, filtro } = listarAdminQuerySchema.parse(req.query);
 
   const where: Prisma.ProductoWhereInput = {
     OR: q
@@ -184,6 +211,8 @@ export async function listarProductosAdmin(req: Request, res: Response<Paginado<
       : undefined,
     idCategoria: categoria,
     activo: estado === "todos" ? undefined : estado === "activos",
+    destacado: filtro === "destacados" ? true : undefined,
+    ofertaTipo: filtro === "ofertas" ? { not: null } : undefined,
   };
 
   const [productos, total] = await prisma.$transaction([
@@ -212,8 +241,9 @@ export async function obtenerProductoAdmin(req: Request, res: Response<ProductoA
 
 // POST /api/admin/productos
 export async function crearProducto(req: Request, res: Response<ProductoAdmin>) {
-  const { traduccionEn, componente, moneda, ...resto } = productoSchema.parse(req.body);
-  const datos = { ...resto, ...(await resolverPrecio(resto.precio, moneda)) };
+  const { traduccionEn, componente, moneda, nuevoIngreso, ...resto } = productoSchema.parse(req.body);
+  // Los productos nuevos arrancan como "nuevo ingreso" (el admin lo puede apagar)
+  const datos = { ...resto, nuevoIngreso: nuevoIngreso ?? true, ...(await resolverPrecio(resto.precio, moneda)) };
   await validarCategoriaYMarca(datos.idCategoria, datos.idMarca);
 
   const { idProducto } = await prisma.$transaction(async (tx) => {
@@ -277,6 +307,15 @@ export async function eliminarProducto(req: Request, res: Response) {
     );
   }
 
+  const recomendados = await prisma.componenteArmadoRecomendado.count({ where: { idProducto: id } });
+  if (recomendados > 0) {
+    throw new AppError(
+      409,
+      `No se puede eliminar "${producto.nombre}" porque forma parte de armados recomendados. ` +
+        "Desactivalo (el armado va a avisar que hay que reemplazarlo) o sacalo de esos armados.",
+    );
+  }
+
   try {
     // Los carritos no son historial: se quita el producto de los carritos y se borra.
     // Traducciones, favoritos y datos de componente se borran en cascada.
@@ -302,16 +341,75 @@ export async function cambiarEstadoProducto(req: Request, res: Response<Producto
   const { activo } = estadoSchema.parse(req.body);
   const anterior = await buscarProducto(id);
 
-  await prisma.producto.update({ where: { idProducto: id }, data: { activo } });
+  // Un producto inactivo no queda destacado (ocuparia un lugar sin mostrarse en el inicio)
+  await prisma.producto.update({ where: { idProducto: id }, data: activo ? { activo } : { activo, destacado: false } });
   // Al desactivarlo, aviso a los usuarios que lo tienen en un armado guardado
   if (anterior.activo && !activo) await notificarPresetsAfectados([id], "BAJA");
   res.json(mapearAdmin(await buscarProducto(id)));
 }
 
+// PATCH /api/admin/productos/:id/destacado  { destacado: boolean }
+// Hay un maximo de destacados (MAX_DESTACADOS): para sumar otro hay que quitar alguno.
+export async function cambiarDestacado(req: Request, res: Response<ProductoAdmin>) {
+  const { id } = idParamSchema.parse(req.params);
+  const { destacado } = destacadoSchema.parse(req.body);
+  const producto = await buscarProducto(id);
+
+  if (destacado && !producto.destacado) {
+    if (!producto.activo) throw new AppError(400, "No se puede destacar un producto inactivo");
+    const cantidad = await prisma.producto.count({ where: { destacado: true } });
+    if (cantidad >= MAX_DESTACADOS) {
+      throw new AppError(409, `Ya hay ${MAX_DESTACADOS} productos destacados (el máximo). Quitá alguno para destacar este.`);
+    }
+  }
+  await prisma.producto.update({ where: { idProducto: id }, data: { destacado } });
+  res.json(mapearAdmin(await buscarProducto(id)));
+}
+
+// PATCH /api/admin/productos/:id/nuevo-ingreso  { nuevoIngreso: boolean }
+export async function cambiarNuevoIngreso(req: Request, res: Response<ProductoAdmin>) {
+  const { id } = idParamSchema.parse(req.params);
+  const { nuevoIngreso } = nuevoIngresoSchema.parse(req.body);
+  await buscarProducto(id); // 404 si no existe
+  await prisma.producto.update({ where: { idProducto: id }, data: { nuevoIngreso } });
+  res.json(mapearAdmin(await buscarProducto(id)));
+}
+
+// PUT /api/admin/productos/:id/oferta  { tipo, valor, inicio?, fin? }  (crea o reemplaza la oferta)
+export async function guardarOferta(req: Request, res: Response<ProductoAdmin>) {
+  const { id } = idParamSchema.parse(req.params);
+  const { tipo, valor, inicio, fin } = ofertaSchema.parse(req.body);
+  const producto = await buscarProducto(id);
+
+  if (tipo === "PRECIO_FINAL") {
+    const normal = preciosProducto({ ...producto, ofertaTipo: null }).final;
+    if (valor >= normal) {
+      throw new AppError(400, `El precio de oferta tiene que ser menor al precio normal ($${normal.toLocaleString("es-AR")} con IVA)`);
+    }
+  }
+  await prisma.producto.update({
+    where: { idProducto: id },
+    data: { ofertaTipo: tipo, ofertaValor: valor, ofertaInicio: inicio, ofertaFin: fin },
+  });
+  res.json(mapearAdmin(await buscarProducto(id)));
+}
+
+// DELETE /api/admin/productos/:id/oferta
+export async function quitarOferta(req: Request, res: Response<ProductoAdmin>) {
+  const { id } = idParamSchema.parse(req.params);
+  await buscarProducto(id);
+  await prisma.producto.update({
+    where: { idProducto: id },
+    data: { ofertaTipo: null, ofertaValor: null, ofertaInicio: null, ofertaFin: null },
+  });
+  res.json(mapearAdmin(await buscarProducto(id)));
+}
+
 // POST /api/admin/productos/imagen  (multipart/form-data, campo "imagen")
-// Guarda el archivo y devuelve la URL publica para usarla como imagenUrl del producto.
+// Guarda el archivo en uploads/imagenes (local, no depende de internet) y devuelve su ruta
+// publica relativa (/uploads/imagenes/xxx.webp) para usarla como imagenUrl del producto.
+// Es relativa para que funcione con cualquier host: el FE la pide al mismo origen y Vite la reenvia al BE.
 export async function subirImagenProducto(req: Request, res: Response<{ url: string }>) {
   if (!req.file) throw new AppError(400, "No se envió ninguna imagen");
-  const base = process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`;
-  res.status(201).json({ url: `${base}${RUTA_PUBLICA_IMAGENES}${req.file.filename}` });
+  res.status(201).json({ url: `${RUTA_PUBLICA_IMAGENES}${req.file.filename}` });
 }

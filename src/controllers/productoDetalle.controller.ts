@@ -64,6 +64,7 @@ export const obtenerProductoPorId = async (
     ...preciosIva(producto),
     stock: producto.stock,
     imagenUrl: producto.imagenUrl,
+    nuevoIngreso: producto.nuevoIngreso,
     disponible: producto.stock > 0,
     categoria: {
       id: producto.categoria.idCategoria,

@@ -50,7 +50,7 @@ const ESPECIFICACIONES: Record<TipoArmador, string[]> = {
 };
 
 // Mismo include que el catalogo, mas los atributos tecnicos del componente
-const crearIncludeArmador = (codigoIdioma: string) =>
+export const crearIncludeArmador = (codigoIdioma: string) =>
   ({
     ...crearIncludeResumen(codigoIdioma),
     componentePC: {
@@ -62,11 +62,11 @@ const crearIncludeArmador = (codigoIdioma: string) =>
     },
   }) satisfies Prisma.ProductoInclude;
 
-type ProductoConAtributos = Prisma.ProductoGetPayload<{
+export type ProductoConAtributos = Prisma.ProductoGetPayload<{
   include: ReturnType<typeof crearIncludeArmador>;
 }>;
 
-interface ProductoCargado {
+export interface ProductoCargado {
   producto: ProductoArmador; // para la respuesta
   cantidad: number;
   // Para las reglas de compatibilidad. null = periferico (no tiene reglas ni consumo)
@@ -84,9 +84,9 @@ const esPeriferico = (p: ProductoConAtributos) =>
 
 // Se puede usar en el armador: un componente de alguno de los pasos o un periferico.
 // Los servicios no se guardan en los armados: se eligen al comprar.
-const esDelArmador = (p: ProductoConAtributos) => !!tipoArmadorDe(p) || esPeriferico(p);
+export const esDelArmador = (p: ProductoConAtributos) => !!tipoArmadorDe(p) || esPeriferico(p);
 
-function mapearArmador(p: ProductoConAtributos, cantidad = 1): ProductoCargado {
+export function mapearArmador(p: ProductoConAtributos, cantidad = 1): ProductoCargado {
   const tipo = tipoArmadorDe(p);
   if (!p.componentePC || !tipo) {
     if (!esPeriferico(p)) throw new AppError(400, `"${p.nombre}" no se puede usar en el armador`);
@@ -117,11 +117,11 @@ function mapearArmador(p: ProductoConAtributos, cantidad = 1): ProductoCargado {
   };
 }
 
-const componentesDe = (cargados: ProductoCargado[]) => cargados.flatMap((c) => c.componente ?? []);
+export const componentesDe = (cargados: ProductoCargado[]) => cargados.flatMap((c) => c.componente ?? []);
 
 // Trae los productos elegidos. Un componente por paso (dos motherboards, por ejemplo, es un error);
 // discos y perifericos puede haber varios.
-async function cargarSeleccion(
+export async function cargarSeleccion(
   seleccion: { idProducto: number; cantidad: number }[],
   lang = "es",
 ): Promise<ProductoCargado[]> {
@@ -147,7 +147,7 @@ async function cargarSeleccion(
   return cargados;
 }
 
-function armarValidacion(cargados: ProductoCargado[]): ValidacionArmado {
+export function armarValidacion(cargados: ProductoCargado[]): ValidacionArmado {
   const { incompatibilidades, faltantes, potencia } = validarConfiguracion(componentesDe(cargados));
   const total = cargados.reduce((acc, c) => acc + c.producto.precio * c.cantidad, 0);
   return {
@@ -162,7 +162,7 @@ function armarValidacion(cargados: ProductoCargado[]): ValidacionArmado {
 }
 
 // 409 con el detalle, para que el FE muestre que hay que corregir
-function rechazar(res: Response, error: string, validacion: ValidacionArmado) {
+export function rechazar(res: Response, error: string, validacion: ValidacionArmado) {
   res.status(409).json({
     error,
     incompatibilidades: validacion.incompatibilidades,
