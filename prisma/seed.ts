@@ -6,6 +6,7 @@ import {
   alicuotasPorCategoria,
   atributosPorTipo,
   componentes,
+  mejorValorPorAtributo,
   idiomas,
   otrosProductos,
   servicios,
@@ -175,6 +176,7 @@ async function main() {
         unidad: a.unidad ?? null,
         numerico: a.numerico ?? false,
         opciones: [...(a.opciones ?? [])],
+        mejorValor: (mejorValorPorAtributo[nombre] as Record<string, string> | undefined)?.[a.nombre] ?? null,
       };
       const atributo = await prisma.atributoTecnico.upsert({
         where: {

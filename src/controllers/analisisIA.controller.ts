@@ -30,7 +30,12 @@ async function analizar(fotos: FotoIA[]): Promise<SugerenciaProducto> {
   }
 
   const catalogo = await cargarCatalogoIA();
-  const respuesta = await consultarIA(fotos, instruccionesIA(catalogo), esquemaRespuestaIA(catalogo));
+  const respuesta = await consultarIA({
+    fotos,
+    mensaje: "Analizá estas fotos de un mismo producto y completá sus datos.",
+    instrucciones: instruccionesIA(catalogo),
+    esquema: esquemaRespuestaIA(catalogo),
+  });
   const sugerencia = sanearSugerencia(respuesta, catalogo);
   if (!sugerencia) throw new AppError(502, "La IA devolvió una respuesta inválida. Probá de nuevo");
   return sugerencia;

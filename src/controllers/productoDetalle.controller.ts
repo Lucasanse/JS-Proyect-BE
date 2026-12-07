@@ -3,6 +3,10 @@ import { preciosIva } from "../utils/producto.mapper";
 import { prisma } from "../utils/prisma";
 import { ProductoDetalle } from "../utils/catalogo.types";
 
+// Solo los atributos numericos se comparan; cualquier otro valor guardado se ignora
+const mejorValorDe = (numerico: boolean, valor: string | null) =>
+  numerico && (valor === "MAYOR" || valor === "MENOR") ? valor : null;
+
 export const obtenerProductoPorId = async (
   req: Request<{ id: string }, unknown, unknown, { lang?: string }>,
   res: Response<ProductoDetalle | { error: string }>,
@@ -91,6 +95,8 @@ export const obtenerProductoPorId = async (
             : va.atributo.nombre,
         valor: va.valor,
         unidad: va.atributo.unidad,
+        numerico: va.atributo.numerico,
+        mejorValor: mejorValorDe(va.atributo.numerico, va.atributo.mejorValor),
       })),
     });
     return;

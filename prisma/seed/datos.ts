@@ -451,6 +451,35 @@ export const atributosPorTipo = {
   ],
 } as const satisfies Record<string, readonly AtributoSeed[]>;
 export type TipoComponente = keyof typeof atributosPorTipo;
+
+// Comparador: que valor conviene en cada atributo numerico. Los que no estan aca
+// (largo, voltaje, TDP...) no tienen un valor "mejor" y la tabla no los destaca.
+export type MejorValor = "MAYOR" | "MENOR";
+export const mejorValorPorAtributo: { [T in TipoComponente]?: Partial<Record<AtributoDe<T>, MejorValor>> } = {
+  CPU: { Nucleos: "MAYOR", Frecuencia: "MAYOR", Hilos: "MAYOR", "Frecuencia turbo": "MAYOR", "Cache L3": "MAYOR" },
+  GPU: { Memoria: "MAYOR", "Bus de memoria": "MAYOR", "Frecuencia boost": "MAYOR" },
+  RAM: { Capacidad: "MAYOR", Frecuencia: "MAYOR", "Latencia CAS": "MENOR" },
+  Motherboard: { "Slots de memoria": "MAYOR", "Memoria maxima": "MAYOR", "Ranuras M.2": "MAYOR", "Puertos SATA": "MAYOR" },
+  Fuente: { Potencia: "MAYOR" },
+  Almacenamiento: {
+    Capacidad: "MAYOR",
+    "Lectura secuencial": "MAYOR",
+    "Escritura secuencial": "MAYOR",
+    RPM: "MAYOR",
+    TBW: "MAYOR",
+  },
+  Gabinete: {
+    "Largo maximo de GPU": "MAYOR",
+    "Altura maxima de cooler": "MAYOR",
+    "Ventiladores incluidos": "MAYOR",
+    "Radiador maximo": "MAYOR",
+    "Largo maximo de fuente": "MAYOR",
+  },
+  "Cooler CPU": { "TDP soportado": "MAYOR", "Ruido maximo": "MENOR" },
+  "Refrigeracion liquida": { Radiador: "MAYOR", Ventiladores: "MAYOR", "TDP soportado": "MAYOR" },
+  Ventiladores: { Unidades: "MAYOR", "Flujo de aire": "MAYOR", "Ruido maximo": "MENOR" },
+  "Placa de red": { "Velocidad maxima": "MAYOR" },
+};
 export type AtributoDe<T extends TipoComponente> =
   (typeof atributosPorTipo)[T][number]["nombre"];
 

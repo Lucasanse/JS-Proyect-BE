@@ -7,7 +7,7 @@ import { MAX_FOTOS_IA, MAX_MB_IMAGEN } from './subirImagen';
 // Middleware global de errores: cualquier error lanzado en una ruta termina aca.
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json({ error: err.message });
+    return res.status(err.statusCode).json({ error: err.message, ...(err.codigo && { codigo: err.codigo }) });
   }
 
   if (err instanceof ZodError) {
