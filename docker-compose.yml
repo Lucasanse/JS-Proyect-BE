@@ -1,3 +1,5 @@
+# Toda la app con un solo comando: docker compose up -d --build
+# Necesita el repo del front al lado de este (../JS-Proyect-FE) o su ruta en FRONTEND_DIR.
 services:
   db:
     image: postgres:16-alpine
@@ -16,6 +18,65 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  backend:
+    build: .
+    container_name: js_backend
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    # Claves y opciones (Better Auth, Gemini, Mercado Pago, IP_LOCAL...): las del .env de siempre
+    env_file: .env
+    # Lo que cambia adentro de Docker pisa al .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/js_db?schema=public
+      PORT: "3000"
+      EN_DOCKER: "1"
+      TZ: America/Argentina/Buenos_Aires
+    ports:
+      - "3000:3000"
+    volumes:
+      # La misma carpeta que usa "npm run dev": imagenes subidas y PDF
+      - ./uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      # La primera vez carga los datos de la demo antes de escuchar
+      start_period: 180s
+
+  frontend:
+    build:
+      context: ${FRONTEND_DIR:-../JS-Proyect-FE}
+      args:
+        VITE_API_URL: http://localhost:3000
+    container_name: js_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+  # Mercado Pago necesita una URL publica para avisar los pagos y volver a la app.
+  # Solo se levanta con COMPOSE_PROFILES=ngrok en el .env (y el NGROK_AUTHTOKEN de cada uno).
+  ngrok:
+    image: ngrok/ngrok:3
+    container_name: js_ngrok
+    profiles: [ngrok]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    command: ["http", "backend:3000", "--url=${PUBLIC_BACKEND_URL:-}", "--log=stdout"]
+    ports:
+      # Panel para ver los avisos que llegan de Mercado Pago (solo desde esta PC)
+      - "127.0.0.1:4040:4040"
 
 volumes:
   db_data:

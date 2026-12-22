@@ -18,6 +18,9 @@ export function ipLocal(): string | null {
   const forzada = process.env.IP_LOCAL?.trim();
   if (forzada) return forzada;
 
+  // Adentro de Docker solo se ve la IP del contenedor, que el celular no alcanza: hay que usar IP_LOCAL
+  if (process.env.EN_DOCKER) return null;
+
   const candidatas: string[] = [];
   for (const [nombre, interfaces] of Object.entries(os.networkInterfaces())) {
     if (VIRTUALES.test(nombre)) continue;

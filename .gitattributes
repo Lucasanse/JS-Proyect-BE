@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Los scripts que corren en Docker (Linux) no pueden tener CRLF
+*.sh text eol=lf

@@ -13,7 +13,8 @@
     "demo:reset": "prisma migrate reset --force --skip-seed && tsx prisma/limpiarUploads.ts && tsx prisma/seed.ts",
     "demo:setup": "prisma migrate deploy && tsx prisma/seed.ts",
     "prisma:studio": "prisma studio",
-    "docker:up": "docker compose up -d",
+    "docker:up": "docker compose up -d db",
+    "docker:app": "docker compose up -d --build",
     "docker:down": "docker compose down"
   },
   "dependencies": {

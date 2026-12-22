@@ -1,5 +1,23 @@
 # JS Proyect - Backend
 
+## Levantar toda la app con Docker
+
+Solo hace falta Docker Desktop abierto, el repo del front al lado de este (`../JS-Proyect-FE`) y el `.env` de este repo.
+No hay que instalar Node ni correr `npm install`. Desde esta carpeta:
+
+```
+docker compose up -d --build
+```
+
+- App: <http://localhost:5173> · API: <http://localhost:3000> · Postgres: `localhost:5433`
+- Al arrancar aplica las migraciones. Si la base está vacía, además carga los datos de la demo (la primera vez tarda un poco más).
+- Los datos quedan en el volumen `db_data` y las imágenes en `uploads/`: son los mismos que usa `npm run dev`.
+- Ver logs: `docker compose logs -f backend`. Apagar todo: `docker compose down` (con `-v` **también borra la base**).
+- Después de cambiar código o el `.env`, volver a correr el mismo comando.
+- Usa los puertos 3000 y 5173: no se puede tener `npm run dev` abierto a la vez. Para trabajar con `npm run dev`, `npm run docker:up` levanta solo la base.
+- **QR para el celular:** desde Docker no se puede detectar la IP de la PC. Poné `IP_LOCAL=192.168.x.x` en el `.env` (la que muestra `ipconfig`). Si la PC cambia de red o de IP, hay que actualizarla y volver a levantar la app.
+- **Mercado Pago:** ngrok también corre en Docker. En el `.env`: `COMPOSE_PROFILES=ngrok`, `NGROK_AUTHTOKEN=` (tu token de <https://dashboard.ngrok.com/get-started/your-authtoken>) y `PUBLIC_BACKEND_URL=` (tu dominio de ngrok, con `https://`). Sin `COMPOSE_PROFILES`, ngrok no se levanta. Los pedidos que llegan se ven en <http://localhost:4040>. No puede haber otro ngrok abierto con el mismo dominio.
+
 ## Demo: base de datos con datos listos para presentar
 
 El seed deja la app con un catálogo completo y actividad cargada (ventas, servicio técnico, favoritos,
