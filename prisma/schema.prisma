@@ -44,7 +44,6 @@ model Usuario {
   notificaciones      Notificacion[]
   presets             Preset[]
   favoritos           Favorito[]
-  passwordResetTokens PasswordResetToken[]
   documentos          Documento[]
 
   // Relaciones de Better Auth
@@ -644,21 +643,6 @@ model ComparacionIA {
   @@unique([idProductoA, idProductoB, idioma])
   @@index([idProductoB])
   @@map("comparaciones_ia")
-}
-
-// No pedido explicitamente en el modelo original, pero necesario para "recuperacion de
-// contrasena" sin servicio de email: guarda el hash del token de reseteo y su expiracion.
-model PasswordResetToken {
-  idToken   Int      @id @default(autoincrement()) @map("id_token")
-  idUsuario Int      @map("id_usuario")
-  tokenHash String   @unique @map("token_hash")
-  expiraEn  DateTime @map("expira_en")
-  usado     Boolean  @default(false) @map("usado")
-  creadoEn  DateTime @default(now()) @map("creado_en")
-
-  usuario Usuario @relation(fields: [idUsuario], references: [id], onDelete: Cascade)
-
-  @@map("password_reset_tokens")
 }
 
 // Copia local del catalogo del mayorista Elit (API en src/lib/elit.ts, logica en src/utils/proveedor.ts).
