@@ -1,4 +1,5 @@
 import type { ServicioResumen } from "./servicios";
+import type { ComponenteSugerido } from "./componenteElit";
 
 export interface Paginacion {
   page: number;
@@ -103,6 +104,7 @@ export interface ProductoAdmin {
     precioFinalNormal: number;
   } | null;
   categoria: CategoriaResumen;
+  proveedor: { codigo: string; link: string | null } | null; // producto del mayorista Elit (null = propio)
   traduccionEn: { nombre: string; descripcion: string } | null;
   // null = no es un componente de PC
   componente: {
@@ -110,6 +112,43 @@ export interface ProductoAdmin {
     tipo: string;
     wattsRequeridos: number;
     atributos: { idAtributo: number; valor: string }[];
+  } | null;
+}
+
+// GET /api/admin/proveedor/productos: catalogo del mayorista Elit (los costos son solo para el admin)
+export interface ProductoProveedorAdmin {
+  id: number; // id de Elit
+  codigo: string;
+  sku: string;
+  nombre: string;
+  marca: string;
+  categoria: string;
+  subCategoria: string;
+  imagenUrl: string | null;
+  link: string | null;
+  descripcion: string;
+  // Datos de componente de PC que se pueden leer de lo que informa Elit (null = no parece un componente)
+  componente: ComponenteSugerido | null;
+  moneda: "ARS" | "USD"; // moneda del costo
+  costoNeto: number; // sin IVA, con impuestos internos
+  costoNetoArs: number | null; // null si esta en dolares y no hay cotizacion
+  alicuotaIva: number;
+  stock: number; // stock de Elit
+  disponible: boolean; // false = Elit ya no lo vende
+  publicable: boolean;
+  idCategoriaSugerida: number | null; // categoria de la tienda
+  // null = no esta en la tienda
+  publicado: {
+    idProducto: number;
+    activo: boolean;
+    componente: string | null; // tipo de componente cargado en la tienda (null = ninguno)
+    stock: number; // stock en la tienda
+    modo: "MARGEN" | "FIJO";
+    margen: number | null;
+    moneda: "ARS" | "USD";
+    precioCargado: number; // con IVA, en "moneda", sin ofertas
+    precioFinal: number; // lo que paga el cliente: en pesos, con IVA y con la oferta vigente
+    ganancia: number | null; // en pesos, sin IVA (negativa = se vende por debajo del costo)
   } | null;
 }
 

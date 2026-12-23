@@ -8,6 +8,7 @@ import * as armadosRecomendados from "../controllers/armadosRecomendados.control
 import * as cotizacion from "../controllers/cotizacion.controller";
 import * as idioma from "../controllers/idioma.controller";
 import * as adminProductos from "../controllers/adminProductos.controller";
+import * as adminProveedor from "../controllers/adminProveedor.controller";
 import * as adminCatalogo from "../controllers/adminCatalogo.controller";
 import * as analisisIA from "../controllers/analisisIA.controller";
 import * as servicioTecnico from "../controllers/servicioTecnico.controller";
@@ -174,6 +175,8 @@ adminRouter.post(
   subirFotosIA,
   analisisIA.analizarFotosProducto,
 );
+// Ficha tecnica de un componente con IA, a partir del nombre y la descripcion (sin fotos)
+adminRouter.post("/productos/componente-ia", analisisIA.sugerirComponente);
 adminRouter.get("/productos/:id", adminProductos.obtenerProductoAdmin);
 adminRouter.put("/productos/:id", adminProductos.actualizarProducto);
 adminRouter.patch("/productos/:id", adminProductos.actualizarProducto);
@@ -187,6 +190,14 @@ adminRouter.patch("/productos/:id/destacado", adminProductos.cambiarDestacado);
 adminRouter.patch("/productos/:id/nuevo-ingreso", adminProductos.cambiarNuevoIngreso);
 adminRouter.put("/productos/:id/oferta", adminProductos.guardarOferta);
 adminRouter.delete("/productos/:id/oferta", adminProductos.quitarOferta);
+
+// Catalogo del mayorista Elit: elegir que vender y a que precio
+adminRouter.get("/proveedor/estado", adminProveedor.obtenerEstado);
+adminRouter.post("/proveedor/sincronizar", adminProveedor.sincronizar);
+adminRouter.get("/proveedor/filtros", adminProveedor.listarFiltros);
+adminRouter.get("/proveedor/productos", adminProveedor.listarProductosProveedor);
+adminRouter.post("/proveedor/importar", adminProveedor.importarProductos);
+adminRouter.patch("/proveedor/productos/:id/precio", adminProveedor.cambiarPrecio);
 
 // Armados recomendados de la guia del armador (/armar-pc/guia)
 adminRouter.get("/armados-recomendados", armadosRecomendados.listarRecomendadosAdmin);

@@ -28,7 +28,7 @@ const imagenUrlSchema = z.preprocess(
 // Datos de componente de PC. null = el producto no es un componente (se borran si existian).
 // Los atributos sin valor no se mandan; que pertenezcan al tipo y que los numericos
 // sean numeros se valida en el controller, porque depende de lo que hay en la base.
-const componenteSchema = z.object({
+export const componenteSchema = z.object({
   idTipoComponente: z.coerce.number({ error: "Elegí el tipo de componente" }).int().positive("Elegí el tipo de componente"),
   wattsRequeridos: z.coerce
     .number({ error: "El consumo debe ser un número" })
@@ -102,6 +102,16 @@ export const productoParcialSchema = z
 export type ProductoInput = z.infer<typeof productoSchema>;
 export type ProductoParcialInput = z.infer<typeof productoParcialSchema>;
 
+// POST /api/admin/productos/componente-ia
+// Datos con los que la IA identifica el producto. idTipoComponente: el que ya eligio el admin (opcional).
+export const componenteIaSchema = z.object({
+  nombre: texto("el nombre", 200),
+  marca: z.string().trim().max(100).default(""),
+  codigo: z.string().trim().max(200).default(""), // SKU del fabricante
+  descripcion: z.string().trim().max(5000).default(""),
+  idTipoComponente: z.coerce.number().int().positive().nullish(),
+});
+
 // POST /api/admin/marcas
 export const marcaSchema = z.object({
   nombre: texto("el nombre de la marca", 100),
@@ -164,6 +174,7 @@ export const listarAdminQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
   categoria: z.coerce.number().int().min(1).optional(),
   estado: z.enum(["todos", "activos", "inactivos"]).default("todos"),
-  // destacados = solo los destacados; ofertas = solo los que tienen una oferta cargada (vigente o no)
-  filtro: z.enum(["destacados", "ofertas"]).optional(),
+  // destacados = solo los destacados; ofertas = solo los que tienen una oferta cargada (vigente o no);
+  // elit = solo los que vienen del mayorista
+  filtro: z.enum(["destacados", "ofertas", "elit"]).optional(),
 });

@@ -178,6 +178,7 @@ model Producto {
   traducciones  TraduccionProducto[]
   comparacionesA ComparacionIA[] @relation("ComparacionProductoA")
   comparacionesB ComparacionIA[] @relation("ComparacionProductoB")
+  proveedor     ProductoProveedor?
 
   @@index([destacado])
   @@index([nuevoIngreso])
@@ -347,8 +348,12 @@ model DetalleVenta {
   cantidad       Int     @map("cantidad")
   precioUnitario Decimal @map("precio_unitario") @db.Decimal(10, 2) // lo cobrado por unidad, con IVA
   alicuotaIva    Decimal @default(21) @map("alicuota_iva") @db.Decimal(4, 2) // IVA incluido en precioUnitario
+  // Producto del mayorista Elit al momento de la venta (null = propio). Solo lo ve el admin:
+  // no va en las respuestas ni en los PDF del cliente.
+  idElit         Int?    @map("id_elit")
+  codigoElit     String? @map("codigo_elit")
 
-  venta    Venta     @relation(fields: [idVenta], references: [idVenta], onDelete: Cascade)
+  venta    Venta    @relation(fields: [idVenta], references: [idVenta], onDelete: Cascade)
   producto Producto? @relation(fields: [idProducto], references: [idProducto], onDelete: Restrict)
   servicio Servicio? @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict)
 
@@ -654,4 +659,53 @@ model PasswordResetToken {
   usuario Usuario @relation(fields: [idUsuario], references: [id], onDelete: Cascade)
 
   @@map("password_reset_tokens")
+}
+
+// Copia local del catalogo del mayorista Elit (API en src/lib/elit.ts, logica en src/utils/proveedor.ts).
+// La API tiene un limite mensual de consultas: el admin busca aca y no en la API.
+// Los costos son privados: solo se exponen en /api/admin/proveedor.
+// idProducto: producto de la tienda creado a partir de este (null = no se vende).
+model ProductoProveedor {
+  idElit          Int       @id @map("id_elit")
+  codigoAlfa      String    @default("") @map("codigo_alfa")
+  codigoProducto  String    @default("") @map("codigo_producto") // SKU del fabricante
+  nombre          String    @map("nombre")
+  marca           String    @map("marca")
+  categoria       String    @default("") @map("categoria")
+  subCategoria    String    @default("") @map("sub_categoria")
+  descripcion     String    @default("") @map("descripcion")
+  imagenUrl       String?   @map("imagen_url")
+  link            String?   @map("link")
+  costo           Decimal   @map("costo") @db.Decimal(14, 4) // sin impuestos, en "moneda"
+  moneda          String    @map("moneda") // ARS | USD
+  alicuotaIva     Decimal   @map("alicuota_iva") @db.Decimal(6, 3)
+  impuestoInterno Decimal   @default(0) @map("impuesto_interno") @db.Decimal(6, 3) // %
+  stock           Int       @default(0) @map("stock")
+  disponible      Boolean   @default(true) @map("disponible") // false = Elit ya no lo lista
+
+  idProducto    Int?     @unique @map("id_producto")
+  // MARGEN: el precio de venta sigue al costo (margen = % de ganancia). FIJO: no se mueve con el costo.
+  modoPrecio    String?  @map("modo_precio")
+  margen        Decimal? @map("margen") @db.Decimal(7, 2)
+  // Ultimo stock de Elit que se copio al producto. Solo se vuelve a copiar cuando Elit lo cambia,
+  // asi las ventas propias que todavia no se pidieron al mayorista no se "devuelven" al stock.
+  stockAplicado Int?     @map("stock_aplicado")
+
+  producto Producto? @relation(fields: [idProducto], references: [idProducto], onDelete: SetNull)
+
+  @@index([categoria])
+  @@index([marca])
+  @@map("productos_proveedor")
+}
+
+// Estado de la sincronizacion con Elit. Una sola fila (id = 1).
+model SincronizacionProveedor {
+  id                   Int       @id @default(1) @map("id_sincronizacion")
+  ultimaSincronizacion DateTime? @map("ultima_sincronizacion") // ultima que termino bien
+  ultimaCompleta       DateTime? @map("ultima_completa")
+  ultimoCambio         DateTime? @map("ultimo_cambio") // actualizado_iso mas reciente recibido
+  ultimoError          String?   @map("ultimo_error")
+  consultasRestantes   Int?      @map("consultas_restantes") // del limite mensual de Elit
+
+  @@map("sincronizacion_proveedor")
 }

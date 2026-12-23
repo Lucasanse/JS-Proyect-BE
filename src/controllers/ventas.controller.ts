@@ -9,6 +9,14 @@ import { cotizacionParaVenta } from "../utils/cotizacion";
 import { preciosProducto, preciosServicio } from "../utils/iva";
 import { emitirFacturaSinFallar } from "../utils/documentos";
 
+// La venta guarda si el producto era del mayorista Elit, para que el admin sepa que tiene que pedirlo.
+// Se copia en el detalle para que no se pierda si despues se borra o se desvincula el producto.
+const incluirProveedor = { proveedor: { select: { idElit: true, codigoAlfa: true } } };
+const origenElit = (p: { proveedor: { idElit: number; codigoAlfa: string } | null } | null) => ({
+  idElit: p?.proveedor?.idElit ?? null,
+  codigoElit: p?.proveedor?.codigoAlfa ?? null,
+});
+
 // Avisa a los admins de la compra y a los usuarios cuyos armados se quedaron sin stock por ella
 async function avisosVentaNueva(idVenta: number) {
   await notificarAdminsVentaNueva(idVenta);
@@ -43,6 +51,7 @@ export async function procesarCompraAprobadaUnidad(
       where: {
         idProducto: idProducto,
       },
+      include: incluirProveedor,
     });
     if (!producto) {
       throw new Error(
@@ -67,6 +76,7 @@ export async function procesarCompraAprobadaUnidad(
             cantidad: cantidad,
             precioUnitario: final,
             alicuotaIva,
+            ...origenElit(producto),
           },
         },
       },
@@ -109,7 +119,7 @@ export async function procesarCompraAprobadaCarrito(
 
     const carrito = await tx.carrito.findUnique({
       where: { idUsuario },
-      include: { items: { include: { producto: true, servicio: true } } },
+      include: { items: { include: { producto: { include: incluirProveedor }, servicio: true } } },
     });
 
     if (!carrito || carrito.items.length === 0) {
@@ -133,6 +143,7 @@ export async function procesarCompraAprobadaCarrito(
         cantidad: item.cantidad,
         precioUnitario: final,
         alicuotaIva,
+        ...origenElit(item.producto),
       };
     });
 

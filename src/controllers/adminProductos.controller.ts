@@ -26,6 +26,7 @@ const CODIGO_INGLES = "en";
 const includeAdmin = {
   categoria: true,
   marca: true,
+  proveedor: { select: { codigoAlfa: true, link: true } },
   componentePC: {
     include: {
       tipoComponente: { select: { nombre: true } },
@@ -78,6 +79,7 @@ function mapearAdmin(p: ProductoConAdmin): ProductoAdmin {
     nuevoIngreso: p.nuevoIngreso,
     oferta: mapearOferta(p),
     categoria: { id: p.categoria.idCategoria, nombre: p.categoria.nombre },
+    proveedor: p.proveedor ? { codigo: p.proveedor.codigoAlfa, link: p.proveedor.link } : null,
     traduccionEn: traduccion
       ? { nombre: traduccion.nombreTraducido, descripcion: traduccion.descripcionTraducida }
       : null,
@@ -134,7 +136,7 @@ async function guardarTraduccionEn(
 }
 
 // Crea, reemplaza o quita (null) los datos de componente de PC. undefined = no se toca.
-async function guardarComponente(
+export async function guardarComponente(
   tx: Prisma.TransactionClient,
   idProducto: number,
   componente: ProductoParcialInput["componente"],
@@ -213,6 +215,7 @@ export async function listarProductosAdmin(req: Request, res: Response<Paginado<
     activo: estado === "todos" ? undefined : estado === "activos",
     destacado: filtro === "destacados" ? true : undefined,
     ofertaTipo: filtro === "ofertas" ? { not: null } : undefined,
+    proveedor: filtro === "elit" ? { isNot: null } : undefined,
   };
 
   const [productos, total] = await prisma.$transaction([
@@ -267,7 +270,22 @@ export async function actualizarProducto(req: Request, res: Response<ProductoAdm
   const anterior = await buscarProducto(id);
   await validarCategoriaYMarca(datos.idCategoria, datos.idMarca);
 
+  // Si es un producto del proveedor con precio por margen y el admin le cambia el precio a mano, ese precio
+  // queda fijo: si no, la proxima sincronizacion lo pisaria (ver src/utils/proveedor.ts)
+  const cambioPrecio =
+    (resto.precio !== undefined &&
+      ((moneda ?? "ARS") !== anterior.monedaBase ||
+        resto.precio !== Number(anterior.monedaBase === "USD" ? anterior.precioUsd : anterior.precio))) ||
+    (resto.ivaIncluido !== undefined && resto.ivaIncluido !== anterior.ivaIncluido) ||
+    (resto.alicuotaIva !== undefined && resto.alicuotaIva !== Number(anterior.alicuotaIva));
+
   await prisma.$transaction(async (tx) => {
+    if (cambioPrecio) {
+      await tx.productoProveedor.updateMany({
+        where: { idProducto: id, modoPrecio: "MARGEN" },
+        data: { modoPrecio: "FIJO", margen: null },
+      });
+    }
     await tx.producto.update({ where: { idProducto: id }, data: datos });
     await guardarTraduccionEn(tx, id, traduccionEn);
     await guardarComponente(tx, id, componente);

@@ -18,6 +18,21 @@ docker compose up -d --build
 - **QR para el celular:** desde Docker no se puede detectar la IP de la PC. Poné `IP_LOCAL=192.168.x.x` en el `.env` (la que muestra `ipconfig`). Si la PC cambia de red o de IP, hay que actualizarla y volver a levantar la app.
 - **Mercado Pago:** ngrok también corre en Docker. En el `.env`: `COMPOSE_PROFILES=ngrok`, `NGROK_AUTHTOKEN=` (tu token de <https://dashboard.ngrok.com/get-started/your-authtoken>) y `PUBLIC_BACKEND_URL=` (tu dominio de ngrok, con `https://`). Sin `COMPOSE_PROFILES`, ngrok no se levanta. Los pedidos que llegan se ven en <http://localhost:4040>. No puede haber otro ngrok abierto con el mismo dominio.
 
+## Proveedor Elit (reventa)
+
+En `/admin/proveedor` el admin ve el catálogo del mayorista Elit con costos y stock, elige qué productos vender y a qué precio.
+
+- En el `.env`: `ELIT_USER_ID` (número de cliente) y `ELIT_TOKEN` (el token de <https://www.elit.com.ar/mi-cuenta/integracion-api>, **no** la contraseña de la web). Opcional: `ELIT_SYNC_INTERVALO_MIN` (5 por defecto). Sin las credenciales, la app funciona igual pero no trae el catálogo.
+- **La API tiene un límite de 20.000 consultas por mes**, así que el catálogo se guarda en la base (`productos_proveedor`): una carga completa por día y, cada 5 minutos, solo lo que cambió (unas 8.700 consultas por mes). Las pantallas nunca consultan a Elit.
+- **Antes de cada pago** se verifican con Elit el stock y el costo de lo que se va a comprar. Si no alcanza el stock o cambió el precio que veía el cliente, no se abre Mercado Pago y se le avisa. Si Elit no responde en 6 segundos, se sigue con los datos de la última sincronización.
+- **Precio**: con *Ganancia (%)* el precio de venta sigue al costo de Elit; con *Precio final* no se mueve. Si se cambia el precio desde *Catálogo*, queda fijo. El costo incluye el impuesto interno, si tiene.
+- **Dólar**: los productos en dólares se pasan a pesos con la cotización de la app (`COTIZACION_TIPO`), que puede ser distinta de la de Elit.
+- **Stock**: se copia cuando cambia en Elit. Si Elit deja de vender un producto, queda sin stock.
+- **Componentes de PC**: al publicar, el tipo y los atributos se completan con lo que informa Elit (`src/utils/componenteElit.ts`). Lo que falta se carga a mano o con *Completar con IA*, que no pisa lo ya cargado. El consumo de los tipos que gastan poco (RAM, discos, coolers...) se estima con la mediana de la tienda; el de CPU y GPU, nunca.
+- **El cliente no ve el origen**: Elit aparece solo en el panel del admin. Las fotos se copian a `uploads/imagenes/` para no mostrar la URL de Elit.
+- **Ventas**: cada producto vendido guarda si era de Elit y su código (`detalles_venta.id_elit`, `codigo_elit`). El pedido a Elit lo hace el admin: la app no compra sola.
+- Código: `src/lib/elit.ts` (API), `src/utils/proveedor.ts` (sincronización y precios), `src/controllers/adminProveedor.controller.ts`.
+
 ## Demo: base de datos con datos listos para presentar
 
 El seed deja la app con un catálogo completo y actividad cargada (ventas, servicio técnico, favoritos,

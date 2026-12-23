@@ -97,6 +97,8 @@ export const obtenerVentaPorIdAdmin = async (req: Request, res: Response) => {
                 nombre: true,
                 precio: true,
                 imagenUrl: true,
+                // Para abrir el producto en la web de Elit y pedirlo (el origen queda en el detalle: idElit)
+                proveedor: { select: { link: true } },
               },
             },
             // Armado de PC, instalacion de Windows... (sin producto)

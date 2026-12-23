@@ -3,11 +3,15 @@ import { AppError } from "../utils/AppError";
 import { consultarIA, type FotoIA } from "../lib/ia";
 import {
   cargarCatalogoIA,
+  esquemaComponente,
   esquemaRespuestaIA,
+  instruccionesComponente,
   instruccionesIA,
+  leerComponenteIA,
   sanearSugerencia,
   type SugerenciaProducto,
 } from "../utils/analisisProducto";
+import { componenteIaSchema } from "../validations/adminProductos.validation";
 import { MAX_FOTOS_CAPTURA, borrarCaptura, buscarCaptura, crearCaptura } from "../utils/capturas";
 import { ipLocal } from "../utils/redLocal";
 
@@ -69,6 +73,31 @@ const estado = (captura: { fotos: FotoIA[]; expiraEn: number }) => ({
 // POST /api/admin/productos/analizar  (multipart/form-data, campo "fotos", hasta 5)
 export async function analizarFotosProducto(req: Request, res: Response<SugerenciaProducto>) {
   res.json(await analizar(fotosDe(req)));
+}
+
+// POST /api/admin/productos/componente-ia  { nombre, marca?, codigo?, descripcion?, idTipoComponente? }
+// Ficha tecnica a partir del texto del producto. No guarda nada: el admin la revisa antes.
+// componente null = la IA no lo reconoce como un componente de PC.
+export async function sugerirComponente(req: Request, res: Response<Pick<SugerenciaProducto, "componente">>) {
+  const { idTipoComponente, ...producto } = componenteIaSchema.parse(req.body);
+  const catalogo = await cargarCatalogoIA();
+  // Si el admin ya eligio el tipo, la IA solo completa los atributos de ese tipo
+  const tipos = idTipoComponente ? catalogo.tipos.filter((t) => t.id === idTipoComponente) : catalogo.tipos;
+  if (tipos.length === 0) throw new AppError(400, "El tipo de componente no existe");
+
+  const respuesta = await consultarIA({
+    mensaje: `Completá la ficha técnica de este producto:\n${JSON.stringify(producto)}`,
+    instrucciones: instruccionesComponente(tipos),
+    esquema: esquemaComponente(tipos),
+    mock: {
+      tipoComponente: tipos[0].nombre,
+      wattsRequeridos: 50,
+      atributos: tipos[0].atributos.map((a) => ({ nombre: a.nombre, valor: a.opciones[0] ?? (a.numerico ? "1" : "Ejemplo") })),
+    },
+  });
+  const componente = leerComponenteIA(respuesta, { ...catalogo, tipos });
+  if (componente === undefined) throw new AppError(502, "La IA devolvió una respuesta inválida. Probá de nuevo");
+  res.json({ componente });
 }
 
 // POST /api/admin/captura
