@@ -26,7 +26,7 @@ Backend:
 - `src/routes/index.ts`: **todas** las rutas de la API. Las de `/api/admin` pasan por `requireAuth` y `requireAdmin`.
 - `src/controllers/`: lógica de cada recurso, con acceso directo a Prisma (no hay capa de servicios).
 - `src/validations/`: esquemas Zod. `src/middlewares/`: auth, errores y subida de imágenes.
-- `src/lib/`: integraciones (`auth.ts`, `elit.ts`, `ia.ts`).
+- `src/lib/`: integraciones (`auth.ts`, `correo.ts`, `elit.ts`, `ia.ts`).
 - `src/utils/`: lógica compartida (IVA y ofertas, cotización, proveedor, PDF, notificaciones), mappers y `*.types.ts`.
 - `prisma/schema.prisma`: modelos. `prisma/migrations/`: migraciones. `prisma/seed.ts` y `prisma/seed/`: datos de demo.
 - `prisma/demo/`: imágenes del seed. `docker/`: script de arranque del contenedor.
@@ -52,6 +52,7 @@ Los comandos se corren desde `JS-Proyect-BE`.
 | `db` | PostgreSQL 16 | 5433 |
 | `backend` | API. Al arrancar aplica migraciones y, si la base está vacía, corre el seed. Espera a `db` | 3000 |
 | `frontend` | Build de Vite servido por nginx. Espera a `backend` | 5173 |
+| `mailpit` | Bandeja de prueba: muestra los mails de la tienda, no manda ninguno de verdad | 8025 (y 1025 para `npm run dev`) |
 | `ngrok` | URL pública para Mercado Pago. Solo con `COMPOSE_PROFILES=ngrok`. Panel en 4040 | 4040 |
 
 ```sh
@@ -62,7 +63,7 @@ docker compose ps                   # ver estado
 docker compose down                 # detener todo (conserva los datos)
 ```
 
-**Desarrollo con recarga automática**: `npm run docker:up` (solo la base) y `npm run dev` en cada repo. Usa los mismos
+**Desarrollo con recarga automática**: `npm run docker:up` (la base y `mailpit`) y `npm run dev` en cada repo. Usa los mismos
 puertos que Docker: antes hay que frenar los contenedores `backend` y `frontend`.
 
 ## 5. Comandos dentro de los contenedores
@@ -105,7 +106,9 @@ No hay `.env.example`; la lista sale del código y del compose. Nunca escribir v
 
 Backend (`.env`):
 - Base y servidor: `DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `FRONTEND_URL`, `IP_LOCAL`
-- Auth: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
+- Auth: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- Mails: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`. Sin definir van a `mailpit`; para mandar mails
+  reales se cargan los datos del servicio de envío
 - Mercado Pago: `MP_ACCESS_TOKEN`, `PUBLIC_BACKEND_URL`, `NGROK_AUTHTOKEN`, `COMPOSE_PROFILES`
 - IA: `IA_PROVEEDOR` (`mock` o `gemini`), `IA_API_KEY`, `IA_MODELO`, `IA_MODELO_RESPALDO`
 - Elit: `ELIT_USER_ID`, `ELIT_TOKEN`, `ELIT_API_URL`, `ELIT_SYNC_INTERVALO_MIN`
@@ -156,6 +159,8 @@ Problemas conocidos (no copiar estos patrones):
 Estado del proyecto:
 - Todavía no hay producción: el deploy se hace cuando se terminen algunas cosas pendientes. Antes hay que resolver las URLs
   fijas (sección 3) y los problemas conocidos de arriba.
+- Los mails de cuenta (confirmar correo, restablecer contraseña) todavía van a `mailpit`: falta elegir el servicio de envío.
+  En producción definir `NODE_ENV=production`: sin eso Better Auth no limita los intentos ni los pedidos de mails.
 - Las credenciales de Mercado Pago son **de prueba**. Al pasar a las reales, revisar todo el flujo de pago con Lucas.
 - La rama `mama-test` es la que ve el **cliente** (la mamá de Lucas): no subir ahí cosas a medio terminar.
 - A confirmar: de qué rama sale el trabajo nuevo (`main` o `docker-test`) y dónde se va a hacer el deploy.

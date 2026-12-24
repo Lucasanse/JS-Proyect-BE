@@ -13,7 +13,7 @@
     "demo:reset": "prisma migrate reset --force --skip-seed && tsx prisma/limpiarUploads.ts && tsx prisma/seed.ts",
     "demo:setup": "prisma migrate deploy && tsx prisma/seed.ts",
     "prisma:studio": "prisma studio",
-    "docker:up": "docker compose up -d db",
+    "docker:up": "docker compose up -d db mailpit",
     "docker:app": "docker compose up -d --build",
     "docker:down": "docker compose down"
   },
@@ -29,6 +29,7 @@
     "express": "^5.2.1",
     "mercadopago": "^3.6.1",
     "multer": "^2.4.0",
+    "nodemailer": "^11.1.0",
     "pdfkit": "^0.20.2",
     "zod": "^4.4.3"
   },
@@ -38,6 +39,7 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.1",
+    "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
     "prisma": "^6.19.3",
     "tsx": "^4.23.13",

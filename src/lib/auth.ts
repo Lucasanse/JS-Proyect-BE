@@ -4,11 +4,18 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { PrismaClient } from "@prisma/client";
 import { CODIGO_USUARIO_DESHABILITADO, MENSAJE_USUARIO_DESHABILITADO } from "../utils/usuarios.habilitacion";
+import { armarCorreo, idiomaDelPedido } from "../utils/plantillasCorreo";
+import { enviarCorreo } from "./correo";
+
+const ORIGEN_FRONT = "http://localhost:5173";
 
 export const prisma = new PrismaClient();
 
+// Login con Google: solo se activa si estan las dos credenciales en el .env
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+
 export const auth = betterAuth({
-  trustedOrigins: ["http://localhost:5173"],
+  trustedOrigins: [ORIGEN_FRONT],
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
@@ -22,7 +29,49 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    requireEmailVerification: true,
+    // Al cambiar la contraseña se cierran las sesiones abiertas
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }, request) => {
+      enviarCorreo(user.email, armarCorreo("restablecer", idiomaDelPedido(request), user.name, url));
+    },
+    // Abrir el enlace ya demuestra que el correo es suyo: no hace falta pedirle que lo confirme aparte
+    onPasswordReset: async ({ user }) => {
+      await prisma.usuario.update({
+        where: { id: Number(user.id) },
+        data: { correoVerificado: true },
+      });
+    },
+    // El registro responde igual exista o no la cuenta (para no revelar quien es cliente):
+    // al que ya la tenia se le avisa por mail
+    onExistingUserSignUp: async ({ user }, request) => {
+      enviarCorreo(
+        user.email,
+        armarCorreo("cuentaExistente", idiomaDelPedido(request), user.name, `${ORIGEN_FRONT}/login`),
+      );
+    },
   },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }, request) => {
+      enviarCorreo(user.email, armarCorreo("verificar", idiomaDelPedido(request), user.name, url));
+    },
+  },
+
+  // Si el correo ya tiene cuenta con contraseña, Better Auth la vincula solo si estaba verificado.
+  // Si no, da el error account_not_linked (vincularla permitiria robar cuentas) y el FE avisa en el login.
+  socialProviders:
+    GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+      ? {
+          google: {
+            clientId: GOOGLE_CLIENT_ID,
+            clientSecret: GOOGLE_CLIENT_SECRET,
+            prompt: "select_account",
+          },
+        }
+      : {},
 
   // Un usuario deshabilitado no puede iniciar sesion: se corta al crear la sesion,
   // despues de validar la contraseña (con datos incorrectos sigue saliendo "credenciales invalidas").
